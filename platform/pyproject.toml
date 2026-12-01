@@ -24,7 +24,7 @@ required-version = "==0.12.5"
 package = true
 
 [tool.uv.sources]
-kryvola-fabric = { url = "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl" }
+kryvola-fabric = { path = "../fabric" }
 
 [tool.ruff]
 target-version = "py314"

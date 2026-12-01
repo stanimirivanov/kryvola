@@ -85,8 +85,20 @@ def dependency_errors(root: Path, repo: str) -> list[str]:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     forbidden = set() if repo == "kryvola-platform" else IMPLEMENTATIONS - {repo.replace("-", "_")}
     project = data.get("project", {})
+    checkout = Path(__file__).resolve().parents[2]
+    same_checkout = repo == REPO and root.resolve() == checkout / "platform"
+    sources = data.get("tool", {}).get("uv", {}).get("sources", {})
+    allowed = {"path": "../fabric"}
+    optional = project.get("optional-dependencies", {})
+    if same_checkout and (
+        sources.get("kryvola-fabric") != allowed
+        or optional.get("conformance") != ["kryvola-fabric[conformance]"]
+        or (checkout / "fabric").is_symlink()
+        or not (checkout / "fabric/pyproject.toml").is_file()
+    ):
+        errors.append("pyproject.toml: expected same-checkout Fabric conformance dependency")
     packages = list(project.get("dependencies", []))
-    for group in project.get("optional-dependencies", {}).values():
+    for group in optional.values():
         packages.extend(group)
     for package in packages:
         normalized = re.split(r"[\s<>=!~;\[@]", package, maxsplit=1)[0]
@@ -94,7 +106,9 @@ def dependency_errors(root: Path, repo: str) -> list[str]:
             r"@\s*(?:file:|\.\.?[/\\])", package, re.IGNORECASE
         ):
             errors.append(f"pyproject.toml: forbidden implementation/local dependency {package}")
-    for name, source in data.get("tool", {}).get("uv", {}).get("sources", {}).items():
+    for name, source in sources.items():
+        if same_checkout and name == "kryvola-fabric" and source == allowed:
+            continue
         if any(
             isinstance(item, dict) and {"path", "git", "workspace"}.intersection(item)
             for item in (source if isinstance(source, list) else [source])

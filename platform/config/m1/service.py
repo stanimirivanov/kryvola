@@ -214,16 +214,16 @@ async def workflow():
         # No fixture capability grants: absent operator-issued tokens fail closed.
         return json.loads((SECRETS / "tokens.json").read_bytes()).get(action, "")
 
-    registry = Registry("runtime", 8443, tls("workflow"), "spiffe://m1.test/runtime", credential)
-    original_call = registry.call
+    class RecoveryRegistry(Registry):
+        def call(self, action, method, path, scope, body=None):
+            recovery_barrier(action, "before")
+            result = super().call(action, method, path, scope, body)
+            recovery_barrier(action, "after")
+            return result
 
-    def registry_call(action, *args, **kwargs):
-        recovery_barrier(action, "before")
-        result = original_call(action, *args, **kwargs)
-        recovery_barrier(action, "after")
-        return result
-
-    registry.call = registry_call
+    registry = RecoveryRegistry(
+        "runtime", 8443, tls("workflow"), "spiffe://m1.test/runtime", credential
+    )
     jobs = local_jobs()
 
     def dispatch_call(method, path, body):

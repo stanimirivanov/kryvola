@@ -8,12 +8,13 @@ import ssl
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from importlib.resources import files
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from jsonschema import Draft202012Validator
 from temporalio import activity
-from temporalio.client import Client, WorkflowHandle
+from temporalio.client import WorkflowHandle
 from temporalio.common import WorkflowIDReusePolicy
+from temporalio.converter import DataConverter
 from temporalio.exceptions import ApplicationError, WorkflowAlreadyStartedError
 
 from .compute_workflow import DATA_CONVERTER, PAYLOAD_MAX, ComputeWorkflow, workflow_id
@@ -54,8 +55,31 @@ def checked(name: str, value: Any) -> Document:
     return cast(Document, value)
 
 
+class NotificationClient(Protocol):
+    @property
+    def data_converter(self) -> DataConverter: ...
+
+    async def start_workflow(
+        self,
+        workflow: Callable[..., Awaitable[Any]],
+        arg: Document,
+        *,
+        id: str,
+        task_queue: str,
+        id_reuse_policy: WorkflowIDReusePolicy,
+        execution_timeout: timedelta,
+    ) -> WorkflowHandle: ...
+
+    def get_workflow_handle(self, workflow_id: str) -> WorkflowHandle: ...
+
+
 async def start_from_notification(
-    client: Client, task_queue: str, payload: bytes, *, ray: bool = False, release: bool = False
+    client: NotificationClient,
+    task_queue: str,
+    payload: bytes,
+    *,
+    ray: bool = False,
+    release: bool = False,
 ) -> WorkflowHandle | None:
     """Acknowledge the notification only after this call returns successfully."""
     if len(payload) > PAYLOAD_MAX or client.data_converter != DATA_CONVERTER:

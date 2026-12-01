@@ -56,14 +56,11 @@ wheels = [
 
 [[package]]
 name = "kryvola-fabric"
-version = "0.1.0.dev0+gf02281ffa78decb6acd032c102359bf758f92a3a"
-source = { url = "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl" }
+version = "0.1.0.dev0"
+source = { directory = "../fabric" }
 dependencies = [
     { name = "jsonschema" },
     { name = "protobuf" },
-]
-wheels = [
-    { url = "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl", hash = "sha256:1181a6557b18fbf55933451fff8d616a6b5cbe3c019f4e56e3a0523623b0f0ec" },
 ]
 
 [package.optional-dependencies]
@@ -76,8 +73,16 @@ requires-dist = [
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "protobuf", specifier = "==7.35.1" },
     { name = "temporalio", marker = "extra == 'conformance'", specifier = "==1.35.0" },
+    { name = "temporalio", marker = "extra == 'workflow'", specifier = "==1.35.0" },
 ]
-provides-extras = ["conformance"]
+provides-extras = ["workflow", "conformance"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "hatchling", specifier = "==1.32.4" },
+    { name = "ruff", specifier = "==0.17.2" },
+    { name = "ty", specifier = "==0.0.91" },
+]
 
 [[package]]
 name = "kryvola-platform"
@@ -103,7 +108,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "kryvola-fabric", extras = ["conformance"], marker = "extra == 'conformance'", url = "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl" },
+    { name = "kryvola-fabric", extras = ["conformance"], marker = "extra == 'conformance'", directory = "../fabric" },
 ]
 provides-extras = ["conformance"]
 

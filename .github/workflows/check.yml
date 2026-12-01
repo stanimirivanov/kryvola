@@ -56,3 +56,10 @@ jobs:
       - run: ./kryvola check "$COMPONENT"
         env:
           COMPONENT: ${{ matrix.component }}
+      - if: matrix.component == 'fabric' || matrix.component == 'ml'
+        run: ./kryvola wheels "$COMPONENT"
+        env:
+          COMPONENT: ${{ matrix.component }}
+      - if: matrix.component == 'platform'
+        run: uv run --locked --extra conformance python -I -m unittest discover -s tests -p test_checkout_packages.py -v
+        working-directory: platform
