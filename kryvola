@@ -39,7 +39,7 @@ def run(action, component):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "check"))
+    parser.add_argument("action", choices=("setup", "check", "contracts"))
     parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
     args = parser.parse_args()
     components = tuple(dict.fromkeys(args.components)) or COMPONENTS
@@ -47,6 +47,18 @@ def main():
     if unknown:
         parser.error(f"unknown component: {', '.join(sorted(unknown))}")
     try:
+        if args.action == "contracts":
+            if args.components:
+                parser.error("contracts refreshes every consumer")
+            spec = ROOT / "spec"
+            subprocess.run(["pnpm", "generate"], cwd=spec, check=True)
+            check = subprocess.run(
+                ["node", "tools/native.mjs", "manifest-check"], cwd=spec, check=False
+            )
+            if check.returncode:
+                subprocess.run(["pnpm", "native:generate"], cwd=spec, check=True)
+            subprocess.run([sys.executable, ROOT / "tools/contracts.py", "--write"], check=True)
+            return 0
         for component in components:
             run(args.action, component)
     except subprocess.CalledProcessError as error:
