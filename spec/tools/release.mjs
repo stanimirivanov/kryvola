@@ -76,13 +76,13 @@ export function bundle(source) {
   const archive = git("archive", "--format=tar", source, "--", ...INPUTS);
   // Verify all manifest-owned files are committed and bound before packaging.
   for (const directory of ["generated", "bindings"]) {
-    const manifest = JSON.parse(git("show", `${source}:${directory}/manifest.json`));
+    const manifest = JSON.parse(git("show", `${source}:./${directory}/manifest.json`));
     for (const [path, expected] of Object.entries(manifest.files)) {
       assert.ok(!path.includes("..") && !path.startsWith("/"), "Unsafe manifest path");
-      assert.equal(sha256(git("show", `${source}:${directory}/${path}`)), expected);
+      assert.equal(sha256(git("show", `${source}:./${directory}/${path}`)), expected);
     }
     for (const [path, expected] of Object.entries(manifest.sources))
-      assert.equal(sha256(git("show", `${source}:${path}`)), expected);
+      assert.equal(sha256(git("show", `${source}:./${path}`)), expected);
   }
   return archive;
 }
