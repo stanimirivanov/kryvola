@@ -7,6 +7,7 @@ import ast
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -41,6 +42,14 @@ def is_foreign(name: str, forbidden: set[str]) -> bool:
 
 
 def verify_contracts(root: Path) -> None:
+    # The component's current package follows the same-checkout generator.
+    # Historical fixtures still verify their immutable release locks below.
+    checkout = Path(__file__).resolve().parents[2]
+    stage = checkout / "tools/contracts.py"
+    if root.resolve() == checkout / "ml":
+        if subprocess.run([sys.executable, stage, "ml"], check=False).returncode:
+            raise ValueError("Same-checkout contract projections failed verification")
+        return
     lock = json.loads((root / "spec.lock.json").read_text(encoding="utf-8"))
     if lock["repository"] != "https://github.com/stanimirivanov/kryvola-spec":
         raise ValueError("spec.lock.json: unexpected source repository")
@@ -178,7 +187,7 @@ def main() -> int:
     except (ValueError, KeyError, OSError, SyntaxError) as error:
         print(f"architecture: {error}", file=sys.stderr)
         return 1
-    print("Architecture and pinned spec artifact checks passed.")
+    print("Architecture and contract checks passed.")
     return 0
 
 

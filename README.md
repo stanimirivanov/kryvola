@@ -22,5 +22,10 @@ For now the Platform conformance extra still uses its pinned historical Fabric
 wheel. The same-checkout package work is tracked in
 [issue #5](https://github.com/stanimirivanov/kryvola/issues/5).
 
+After editing a contract, run `./kryvola contracts` once. It regenerates and
+stages the same outputs for all consumers. Native regeneration uses the
+existing pinned Docker build when its inputs change. Commit the authored
+changes and generated outputs together.
+
 The existing M1 acceptance covers asynchronous local development.
 Production remains disabled.
