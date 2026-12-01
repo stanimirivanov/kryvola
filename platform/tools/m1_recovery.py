@@ -18,11 +18,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
-    from . import m1, m1_assets, m1_images
+    from . import m1, m1_assets, m1_candidate, m1_images
     from . import m1_inference as live
 else:
     import m1
     import m1_assets
+    import m1_candidate
     import m1_images
     import m1_inference as live
 
@@ -714,10 +715,10 @@ def finish_worker_kill(pending):
     return state
 
 
-def run_case(case):
+def run_case(case, *, candidate=None):
     require(case in CASES)
     kind, side = case.split("-")
-    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6))
+    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6), candidate=candidate)
     owner, lock = None, None
     monitor, pending_kill = None, None
     stopping = threading.Event()
@@ -738,9 +739,7 @@ def run_case(case):
                 "edge": "before" if kind == "worker" else side,
             }
             (stack.folder / "workflow-state/recovery.json").write_bytes(live.canonical(config))
-        owner = live.OwnerSession(
-            stack, m1_assets.load()["permissions"]["image_sha256"], recovery=True
-        )
+        owner = live.OwnerSession(stack, stack.engine_digest, recovery=True)
         live.phase("RECOVERY_OWNER_PREPARE")
         prepared = owner.receive()
         require(prepared["stage"] == "PREPARED")
@@ -971,7 +970,7 @@ def run_case(case):
         live.phase("RECOVERY_OBJECTS_CHECKED")
         images = audit(stack, owner, operator, workflow_history)
         engine_config = installed_engine_config(stack.env["M1_ENGINE_IMAGE"], images["engine"])
-        require(engine_config == m1_assets.load()["permissions"]["image_sha256"])
+        require(engine_config == stack.engine_digest)
         value = {
             "engine_config_sha256": engine_config,
             "case": case,
@@ -1006,17 +1005,18 @@ def run_case(case):
             stack.close()
 
 
-def campaign(cases=CASES):
+def campaign(cases=CASES, *, candidate=None, output=None):
     require(len(set(cases)) == len(cases) and set(cases) <= set(CASES))
     locked = m1_assets.load()
-    m1_assets.verify(locked)
+    local = m1_candidate.load(candidate) if candidate is not None else None
+    if local is None:
+        m1_assets.verify(locked)
+    path = output or m1.ROOT / "build/m1-recovery-report.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     report: dict = {
-        "schema_version": "platform-m1-recovery-v1",
+        "schema_version": "platform-m1-local-recovery-v1" if local else "platform-m1-recovery-v1",
         "assurance": "CONFIDENTIALITY_ONLY",
-        "release_manifests": {
-            role: value["assets"]["manifest.json"]["sha256"]
-            for role, value in locked["components"].items()
-        },
+        **m1.package_evidence(locked, local),
         "qualified": False,
         "platform_source": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=m1.ROOT, text=True
@@ -1026,7 +1026,7 @@ def campaign(cases=CASES):
         "requested_cases": list(cases),
         "cases": [],
     }
-    (m1.ROOT / "build/m1-recovery-report.json").write_bytes(live.canonical(report) + b"\n")
+    path.write_bytes(live.canonical(report) + b"\n")
     workers = int(os.environ.get("KRYVOLA_M1_RECOVERY_WORKERS", "1"))
     require(workers in (1, 2))
     if workers == 2:
@@ -1035,21 +1035,21 @@ def campaign(cases=CASES):
 
     def execute(case):
         print("M1_RECOVERY:START:" + case, flush=True)
-        value = run_case(case)
+        value = run_case(case, candidate=candidate)
         print("M1_RECOVERY:COMPLETE:" + case + ":" + value["outcome"], flush=True)
         return value
 
     def append(value):
         report["cases"].append(value)
-        (m1.ROOT / "build/m1-recovery-report.json").write_bytes(live.canonical(report) + b"\n")
+        path.write_bytes(live.canonical(report) + b"\n")
 
     append(execute(cases[0]))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for value in pool.map(execute, cases[1:], buffersize=workers):
             append(value)
     report["qualified"] = set(cases) == set(CASES)
-    validate_report(report, cases)
-    (m1.ROOT / "build/m1-recovery-report.json").write_bytes(live.canonical(report) + b"\n")
+    validate_report(report, cases, local=local)
+    path.write_bytes(live.canonical(report) + b"\n")
     return report
 
 
@@ -1292,8 +1292,10 @@ def harness_digest():
     ).hexdigest()
 
 
-def validate_report(report, expected=CASES):
+def validate_report(report, expected=CASES, *, local=None):
     try:
+        locked = m1_assets.load()
+        provenance = m1.package_evidence(locked, local)
         require(
             set(report)
             == {
@@ -1303,12 +1305,13 @@ def validate_report(report, expected=CASES):
                 "platform_source",
                 "harness_sha256",
                 "lock_sha256",
-                "release_manifests",
                 "requested_cases",
                 "cases",
             }
+            | set(provenance)
         )
-        require(report["schema_version"] == "platform-m1-recovery-v1")
+        version = "platform-m1-local-recovery-v1" if local else "platform-m1-recovery-v1"
+        require(report["schema_version"] == version)
         require(report["assurance"] == "CONFIDENTIALITY_ONLY")
         require(bool(expected) and set(expected) <= set(CASES))
         require(report["requested_cases"] == list(expected))
@@ -1322,14 +1325,7 @@ def validate_report(report, expected=CASES):
             report["lock_sha256"]
             == hashlib.sha256((m1.ROOT / "config/m1.lock.json").read_bytes()).hexdigest()
         )
-        locked = m1_assets.load()
-        require(
-            report["release_manifests"]
-            == {
-                role: v["assets"]["manifest.json"]["sha256"]
-                for role, v in locked["components"].items()
-            }
-        )
+        require(all(report[key] == expected_value for key, expected_value in provenance.items()))
         require([v["case"] for v in report["cases"]] == list(expected))
         roles = {
             "runtime",
@@ -1372,10 +1368,13 @@ def validate_report(report, expected=CASES):
             "distinct_output_uploads",
             "finalized_outputs",
         }
+        engine_digest = (
+            local.engine_config_sha256 if local else locked["permissions"]["image_sha256"]
+        )
         for case in report["cases"]:
             require(set(case) == fields)
             validate_case(case)
-            require(case["engine_config_sha256"] == locked["permissions"]["image_sha256"])
+            require(case["engine_config_sha256"] == engine_digest)
             require(re.fullmatch(r"[a-f0-9]{64}", case["object_inventory_sha256"]))
             require(set(case["images"]) == roles)
             require(
@@ -1390,14 +1389,16 @@ def validate_report(report, expected=CASES):
         raise ValueError("M1_RECOVERY_REPORT") from None
 
 
-def verify_segments(folder):
+def verify_segments(folder, *, local=None):
     combined = None
     gathered = {}
     for group, kinds in GROUPS.items():
         path = folder / ("m1-recovery-" + group) / "m1-recovery-report.json"
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 1 << 20)
         report = validate_report(
-            json.loads(path.read_bytes()), tuple(c for c in CASES if c.split("-")[0] in kinds)
+            json.loads(path.read_bytes()),
+            tuple(c for c in CASES if c.split("-")[0] in kinds),
+            local=local,
         )
         if combined is None:
             combined = dict(report)
@@ -1408,7 +1409,7 @@ def verify_segments(folder):
     if combined is None:
         raise ValueError("M1_RECOVERY_REPORT")
     combined.update(qualified=True, requested_cases=list(CASES), cases=[gathered[c] for c in CASES])
-    return validate_report(combined)
+    return validate_report(combined, local=local)
 
 
 if __name__ == "__main__":

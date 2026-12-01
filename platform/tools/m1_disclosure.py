@@ -14,12 +14,13 @@ from contextlib import ExitStack
 from pathlib import Path
 
 if __package__:
-    from . import m1, m1_assets
+    from . import m1, m1_assets, m1_candidate
     from . import m1_inference as live
     from . import m1_recovery as recovery
 else:
     import m1
     import m1_assets
+    import m1_candidate
     import m1_inference as live
     import m1_recovery as recovery
 
@@ -71,16 +72,23 @@ def install():
     (ORACLE.parent / "manifest.json").write_bytes(manifest)
 
 
-def oracle():
-    manifest = (ORACLE.parent / "manifest.json").read_bytes()
-    spec = m1_assets.load()["components"]["fabric"]["spec"]
-    require(hashlib.sha256(manifest).hexdigest() == spec["manifest_sha256"])
-    raw = ORACLE.read_bytes()
-    require(
-        hashlib.sha256(raw).hexdigest()
-        == json.loads(manifest)["files"]["state/v1/release.oracle.json"]
-    )
-    value = json.loads(raw)
+def oracle_bytes(local):
+    member = "state/v1/release.oracle.json"
+    if local is None:
+        root, path = ORACLE.parent, ORACLE
+        expected = m1_assets.load()["components"]["fabric"]["spec"]["manifest_sha256"]
+    else:
+        root = m1_candidate.ROOT / "spec/generated"
+        path, expected = root / member, local.spec_manifest_sha256
+    manifest = (root / "manifest.json").read_bytes()
+    require(hashlib.sha256(manifest).hexdigest() == expected)
+    raw = path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == json.loads(manifest)["files"][member])
+    return raw
+
+
+def oracle(local=None):
+    value = json.loads(oracle_bytes(local))
     require(value["format"] == "kryvola-state-oracle-v1" and value["model"] == "release")
     return value
 
@@ -141,7 +149,7 @@ def validate_case(value):
     return value
 
 
-def bindings():
+def bindings(local=None):
     paths = (
         "tools/m1_disclosure.py",
         "tools/m1_inference.py",
@@ -159,27 +167,28 @@ def bindings():
             b"".join((m1.ROOT / p).read_bytes() for p in paths)
         ).hexdigest(),
         "lock_sha256": hashlib.sha256((m1.ROOT / "config/m1.lock.json").read_bytes()).hexdigest(),
-        "oracle_sha256": hashlib.sha256(ORACLE.read_bytes()).hexdigest(),
-        "release_manifests": {
-            k: v["assets"]["manifest.json"]["sha256"]
-            for k, v in m1_assets.load()["components"].items()
-        },
+        "oracle_sha256": hashlib.sha256(oracle_bytes(local)).hexdigest(),
+        **m1.package_evidence(m1_assets.load(), local),
     }
 
 
-def validate_report(value):
-    require(value.get("schema_version") == "platform-m1-disclosure-v1")
+def validate_report(value, *, local=None):
+    schema = "platform-m1-local-disclosure-v1" if local else "platform-m1-disclosure-v1"
+    require(value.get("schema_version") == schema)
     require(value.get("assurance") == "CONFIDENTIALITY_ONLY")
-    require(all(value.get(k) == v for k, v in bindings().items()))
+    require(all(value.get(k) == v for k, v in bindings(local).items()))
     cases = value["cases"]
     require(len({v["case"] for v in cases}) == len(cases))
     require(set(v["case"] for v in cases) == set(value["requested_cases"]))
     require(value["qualified"] is (set(v["case"] for v in cases) == set(CASES)))
-    model = oracle()
+    model = oracle(local)
+    engine_digest = (
+        local.engine_config_sha256 if local else m1_assets.load()["permissions"]["image_sha256"]
+    )
     for case in cases:
         validate_case(case)
         require(case["workflow_runs"] == (2 if case["case"] == "rollover-recovery" else 1))
-        require(case["engine_config_sha256"] == m1_assets.load()["permissions"]["image_sha256"])
+        require(case["engine_config_sha256"] == engine_digest)
         require(
             set(case["images"])
             == {
@@ -474,10 +483,9 @@ def trace(value):
     return released
 
 
-def run_case(case):
+def run_case(case, *, candidate=None):
     require(case in CASES)
-    locked = m1_assets.load()
-    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6))
+    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6), candidate=candidate)
     owner, paused = None, False
     locks = ExitStack()
     checks, acknowledged, stale_status = {}, False, None
@@ -493,7 +501,7 @@ def run_case(case):
             config = {"action": "GET", "edge": "before"}
         if config:
             (stack.folder / "workflow-state/recovery.json").write_bytes(live.canonical(config))
-        owner = live.OwnerSession(stack, locked["permissions"]["image_sha256"], mode="disclosure")
+        owner = live.OwnerSession(stack, stack.engine_digest, mode="disclosure")
         prepared = owner.receive()
         require(prepared["stage"] == "PREPARED")
         operator = live.Operator(stack, prepared)
@@ -714,7 +722,7 @@ def run_case(case):
         config_digest = recovery.installed_engine_config(
             stack.env["M1_ENGINE_IMAGE"], images["engine"]
         )
-        require(config_digest == locked["permissions"]["image_sha256"])
+        require(config_digest == stack.engine_digest)
         value = {
             "case": case,
             **final,
@@ -733,7 +741,7 @@ def run_case(case):
             "logs_clean": True,
         }
         value["trace"] = trace(value)
-        check_trace(oracle(), value["trace"])
+        check_trace(oracle(stack.local), value["trace"])
         return validate_case(value)
     finally:
         if paused:
@@ -746,13 +754,17 @@ def run_case(case):
             stack.close()
 
 
-def campaign(cases=CASES, *, output=None):
+def campaign(cases=CASES, *, output=None, candidate=None):
     require(len(set(cases)) == len(cases) and set(cases) <= set(CASES))
-    m1_assets.verify(m1_assets.load())
+    local = m1_candidate.load(candidate) if candidate is not None else None
+    if local is None:
+        m1_assets.verify(m1_assets.load())
     report = {
-        "schema_version": "platform-m1-disclosure-v1",
+        "schema_version": "platform-m1-local-disclosure-v1"
+        if local
+        else "platform-m1-disclosure-v1",
         "assurance": "CONFIDENTIALITY_ONLY",
-        **bindings(),
+        **bindings(local),
         "qualified": False,
         "requested_cases": list(cases),
         "cases": [],
@@ -762,19 +774,19 @@ def campaign(cases=CASES, *, output=None):
     path.write_bytes(live.canonical(report) + b"\n")
     for case in cases:
         live.phase("DISCLOSURE_START:" + case)
-        report["cases"].append(run_case(case))
+        report["cases"].append(run_case(case, candidate=candidate))
         path.write_bytes(live.canonical(report) + b"\n")
         live.phase("DISCLOSURE_COMPLETE:" + case)
     report["qualified"] = set(cases) == set(CASES)
-    validate_report(report)
+    validate_report(report, local=local)
     path.write_bytes(live.canonical(report) + b"\n")
     return report
 
 
-def verify_segments(folder):
+def verify_segments(folder, *, local=None):
     paths = sorted(Path(folder).rglob("m1-disclosure-report.json"))
     require(len(paths) == len(GROUPS))
-    reports = [validate_report(json.loads(path.read_bytes())) for path in paths]
+    reports = [validate_report(json.loads(path.read_bytes()), local=local) for path in paths]
     require(
         {frozenset(r["requested_cases"]) for r in reports}
         == {frozenset(v) for v in GROUPS.values()}
@@ -782,7 +794,8 @@ def verify_segments(folder):
     cases = [case for report in reports for case in report["cases"]]
     require(len(cases) == len(CASES) and {v["case"] for v in cases} == set(CASES))
     return validate_report(
-        {**reports[0], "requested_cases": list(CASES), "qualified": True, "cases": cases}
+        {**reports[0], "requested_cases": list(CASES), "qualified": True, "cases": cases},
+        local=local,
     )
 
 

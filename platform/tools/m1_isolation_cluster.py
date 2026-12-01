@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 if __package__:
     from . import (
         m1_assets,
+        m1_candidate,
         m1_cluster,
         m1_credentials,
         m1_images,
@@ -24,6 +25,7 @@ if __package__:
     )
 else:
     import m1_assets
+    import m1_candidate
     import m1_cluster
     import m1_credentials
     import m1_images
@@ -39,8 +41,9 @@ PROBE = ROOT / "config/isolation/m1_probe.py"
 class Cluster:
     runtime_host = "runtime.m1-control"
 
-    def __init__(self, node, images, folder):
+    def __init__(self, node, images, folder, *, local=None):
         self.node, self.images, self.folder = node, images, folder
+        self.local = local
         self.owner_canary = b"PUBLIC_ISOLATION_CANARY_NOT_A_KEY_" + secrets.token_hex(24).encode()
         self.sensitive = [self.owner_canary]
         self.tags = []
@@ -174,11 +177,14 @@ class Cluster:
 
     def prepare(self):
         locked = m1_assets.load()
-        for role, domain in (
+        placements = [
             ("runtime", "control"),
             ("runtime", "compute"),
             ("owner", "owner"),
-        ):
+        ]
+        if self.local is not None:
+            placements.append(("engine", "compute"))
+        for role, domain in placements:
             nodes = json.loads(
                 m1_cluster.kubectl(
                     self.node,
@@ -543,7 +549,7 @@ def target_health(adapter, metadata_container):
         raise ValueError("M1_DATABASE_HEALTH")
 
 
-def campaign_run(adapter, policies):
+def campaign_run(adapter, policies, *, output=None):
     addresses = {
         role: json.loads(
             m1_cluster.kubectl(
@@ -622,29 +628,43 @@ def campaign_run(adapter, policies):
         m1_isolation.scan(logs, [*adapter.sensitive, *campaign.tokens])
         if logs.count(b"runtime_auth_denied") < 4:
             raise ValueError("M1_DENIAL_AUDIT_MISSING")
+        binding = adapter.local.evidence() if adapter.local else {}
         return m1_isolation.record(
             "cluster",
             report,
             [*adapter.sensitive, *campaign.tokens],
+            destination=output,
             identity="kubernetes-pod-uid-and-service-account",
             metadata_target="synthetic-link-local",
-            worker_launch="instrumented-published-image",
+            worker_launch=(
+                "instrumented-local-candidate-image"
+                if adapter.local
+                else "instrumented-published-image"
+            ),
             node_hardening_qualified=False,
+            **binding,
         )
 
 
-def qualify():
+def qualify(*, candidate=None, output=None):
     m1_cluster.local_only()
+    locked = m1_assets.load()
+    local = m1_candidate.load(candidate) if candidate is not None else None
+    images_context = (
+        m1_images.package_images(locked["services"], candidate, local.image)
+        if local is not None
+        else m1_images.prepare(locked)
+    )
     with (
         tempfile.TemporaryDirectory(prefix="m1-isolation-") as directory,
-        m1_images.prepare(m1_assets.load()) as images,
+        images_context as images,
     ):
         adapter = None
         try:
             with m1_live_infra.live_cluster() as node:
-                adapter = Cluster(node, images, Path(directory))
+                adapter = Cluster(node, images, Path(directory), local=local)
                 policies = adapter.prepare()
-                campaign_run(adapter, policies)
+                report = campaign_run(adapter, policies, output=output)
         finally:
             if adapter:
                 for tag in adapter.tags:
@@ -652,6 +672,7 @@ def qualify():
                         ["docker", "image", "rm", tag], check=False, capture_output=True, timeout=30
                     )
     print("M1_CLUSTER_WORKER_ISOLATION_PASSED")
+    return report
 
 
 def healthy_network(adapter, host, port, wanted):

@@ -321,6 +321,26 @@ class RecoveryEvidenceTests(unittest.TestCase):
             }
             report["cases"].append(value)
         validate_report(report)
+        from tools.m1_candidate import LocalCandidate
+
+        local = LocalCandidate(
+            source=report["platform_source"],
+            manifest_sha256="d" * 64,
+            components=dict.fromkeys(("engines", "fabric", "ml"), "e" * 64),
+            engine_config_sha256="f" * 64,
+            image="kryvola-m1-candidate:" + report["platform_source"],
+            spec_manifest_sha256="9" * 64,
+        )
+        local_report = copy.deepcopy(report)
+        local_report.pop("release_manifests")
+        local_report.update(local.evidence(), schema_version="platform-m1-local-recovery-v1")
+        for case in local_report["cases"]:
+            case["engine_config_sha256"] = local.engine_config_sha256
+        self.assertEqual(validate_report(local_report, local=local), local_report)
+        with self.assertRaisesRegex(ValueError, "M1_RECOVERY_REPORT"):
+            validate_report(local_report)
+        with self.assertRaisesRegex(ValueError, "M1_RECOVERY_REPORT"):
+            validate_report(report, local=local)
         for field in ("platform_source", "harness_sha256", "lock_sha256"):
             changed = copy.deepcopy(report)
             changed[field] = "0" * 64
