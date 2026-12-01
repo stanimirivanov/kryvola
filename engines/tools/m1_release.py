@@ -369,10 +369,11 @@ def prepare(*, build_dir=None):
         "SOURCE_DATE_EPOCH": epoch,
     }
     with native_build.artifacts(epoch, build_dir=build_dir) as artifacts:
-        assemble(source, env, artifacts)
+        # A local checkout may also need to compile the independent RPC fixture.
+        assemble(source, env, artifacts, boundary_timeout=1800 if build_dir is not None else 600)
 
 
-def assemble(source, env, artifacts):
+def assemble(source, env, artifacts, *, boundary_timeout=600):
     release.run(
         sys.executable,
         ROOT / "tools/cpu_boundary.py",
@@ -381,6 +382,7 @@ def assemble(source, env, artifacts):
         "--evaluator",
         artifacts / "kryvola-cpu-evaluator",
         env=env,
+        timeout=boundary_timeout,
     )
     release.run(
         sys.executable,
