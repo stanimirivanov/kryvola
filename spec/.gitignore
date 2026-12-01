@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.cache/
+native/target/
+tools/conformance/rust/target/
+native/python/.venv/
+**/__pycache__/
+.pnpm-store/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+tools/conformance/python/.venv/
+
+build/

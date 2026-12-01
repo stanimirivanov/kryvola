@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.cache/*
+!.cache/native-input
+native/target
+tools/conformance/rust/target
+native/python/.venv
+.env
+.env.*
+**/__pycache__
+bindings
+
+tools/conformance/python/.venv

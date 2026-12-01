@@ -1,0 +1,53 @@
+[project]
+name = "kryvola-platform"
+version = "0.1.0.dev0"
+description = "Kryvola M0 foundation; no production execution capability"
+requires-python = ">=3.14,<3.15"
+license = "Apache-2.0"
+dependencies = ["jsonschema==4.26.0"]
+
+[project.optional-dependencies]
+conformance = [
+    "kryvola-fabric[conformance]",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.2",
+    "ty==0.0.91",
+    "hatchling==1.32.4",
+    "pyyaml==6.0.3",
+]
+
+[tool.uv]
+required-version = "==0.12.5"
+package = true
+
+[tool.uv.sources]
+kryvola-fabric = { url = "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl" }
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["**/_spec/**", "contracts", "build", "target", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.per-file-target-version]
+"config/isolation/probe.py" = "py312"
+"config/isolation/m1_probe.py" = "py312"
+"config/m1/engine_fixture.py" = "py312"
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+exclude = ["contracts", "**/_spec/**", "build", "target", "dist"]
+
+[build-system]
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kryvola_platform"]

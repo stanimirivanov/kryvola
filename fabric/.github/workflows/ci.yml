@@ -1,0 +1,28 @@
+name: foundation
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+      - run: uv sync --locked --extra conformance
+      - run: uv run --locked --extra conformance python tools/install_temporal.py
+      - run: uv run --locked --extra conformance python tools/install_release.py
+      - run: uv run --locked python tools/install_spire.py
+      - run: uv run --locked --extra conformance python tools/verify.py full
+      - run: uv run --locked python -m kryvola_fabric

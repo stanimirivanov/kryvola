@@ -1,0 +1,9 @@
+apis:
+  status@v1:
+    root: openapi/status.yaml
+  runtime@v1:
+    root: openapi/runtime.yaml
+extends:
+  - recommended-strict
+rules:
+  no-unused-components: error
