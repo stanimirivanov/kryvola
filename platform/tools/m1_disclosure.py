@@ -500,7 +500,7 @@ def run_case(case):
         require(owner_reply(owner, operator)["stage"] == "ADMITTED")
         admitted_at = time.monotonic()
         live.phase("DISCLOSURE_ADMITTED:" + case)
-        actual = live.provision(stack, operator, locked)
+        actual = live.provision(stack, operator)
         if case == "cancel-before":
             # The public client was created at admission with a 45-second SVID.
             # Delay before dispatch so activity timers are unaffected. Reissue

@@ -3,8 +3,11 @@
 import copy
 import sys
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-from tools import m1_assets
+from tools import m1, m1_assets, m1_candidate
 
 
 def report():
@@ -92,6 +95,65 @@ class InferenceEvidenceTests(unittest.TestCase):
 
         value = report()
         self.assertEqual(validate_report(value, m1_assets.load()), value)
+
+    def test_local_and_published_inference_reports_cannot_substitute(self):
+        from tools.m1_inference import validate_report
+
+        locked = m1_assets.load()
+        published = report()
+        local = m1_candidate.LocalCandidate(
+            source="a" * 40,
+            manifest_sha256="b" * 64,
+            components={role: "c" * 64 for role in m1_candidate.FORMATS},
+            engine_config_sha256="d" * 64,
+            image="kryvola-m1-candidate:" + "a" * 40,
+        )
+        value = published | {
+            "schema_version": "platform-m1-local-inference-v1",
+            "source": local.source,
+            "candidate_manifest_sha256": local.manifest_sha256,
+            "component_manifests": local.components,
+            "engine_config_sha256": local.engine_config_sha256,
+        }
+        del value["release_manifests"]
+        self.assertEqual(validate_report(value, locked, local=local), value)
+        for data, context in ((value, None), (published, local)):
+            with self.assertRaisesRegex(ValueError, "M1_INFERENCE_REPORT"):
+                validate_report(data, locked, local=context)
+        with self.assertRaisesRegex(ValueError, "M1_INFERENCE_REPORT"):
+            validate_report(value | {"candidate_manifest_sha256": "0" * 64}, locked, local=local)
+
+    def test_missing_local_candidate_does_not_fall_back_to_published_assets(self):
+        with (
+            TemporaryDirectory() as temporary,
+            patch.object(m1_assets, "verify") as published,
+            patch.object(m1_candidate, "source_identity", return_value={"source": "a" * 40}),
+        ):
+            folder = Path(temporary)
+            stack = m1.Stack("kryvola-m1-0123456789ab", root=folder, candidate=folder / "missing")
+            with self.assertRaisesRegex(ValueError, "role inventory"):
+                stack.prepare()
+            published.assert_not_called()
+            self.assertFalse(stack.owned)
+
+    def test_warm_local_run_rejects_repeated_execution_and_cleans_up(self):
+        from tools import m1_dev
+
+        folder = Path("candidate")
+        with (
+            patch.object(m1_dev.m1, "Stack") as stack_type,
+            patch.object(m1_dev, "processes", return_value=[b"same process"]),
+            patch.object(m1_dev.inference, "qualify", return_value=report()) as qualify,
+        ):
+            with self.assertRaisesRegex(ValueError, "M1_LOCAL_REQUEST_REUSED"):
+                m1_dev.infer(folder, warm=True)
+            self.assertEqual(stack_type.call_args.kwargs["candidate"], folder)
+            self.assertEqual(qualify.call_count, 2)
+            self.assertNotEqual(
+                qualify.call_args_list[0].kwargs["request_id"],
+                qualify.call_args_list[1].kwargs["request_id"],
+            )
+            stack_type.return_value.close.assert_called_once_with()
 
     def test_logs_reject_credentials_and_private_key_material(self):
         from tools.m1_inference import check_logs
