@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,34 +14,81 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  entrypoint:
+  plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      components: ${{ steps.select.outputs.components }}
+      proof: ${{ steps.select.outputs.proof }}
+      expected: ${{ steps.select.outputs.expected }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -v
-  spec:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: spec/.node-version
-      - run: npm install --global pnpm@12.5.1
-      - run: ./kryvola setup spec
-      - run: ./kryvola check spec
-  component:
+          fetch-depth: 2
+      - id: select
+        run: python3 tools/checks.py plan --base "$CHECK_BASE"
+        env:
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  checks:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        component: [engines, fabric, ml, platform]
+        component: ${{ fromJSON(needs.plan.outputs.components) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      COMPONENT: ${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - if: matrix.component == 'entrypoint'
+        run: |
+          python3 -m unittest discover -s tests -v
+          if git cat-file -e "$CHECK_BASE^{commit}" 2>/dev/null; then
+            git diff --check "$CHECK_BASE" HEAD
+          fi
+        env:
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - if: matrix.component == 'spec'
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: spec/.node-version
+      - if: matrix.component == 'spec'
+        run: npm install --global pnpm@12.5.1
+      - if: matrix.component != 'spec' && matrix.component != 'entrypoint'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - if: matrix.component == 'engines' || matrix.component == 'fabric'
+        run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+      - if: matrix.component != 'entrypoint'
+        run: |
+          ./kryvola setup "$COMPONENT"
+          ./kryvola check "$COMPONENT"
+      - if: matrix.component == 'fabric' || matrix.component == 'ml'
+        run: ./kryvola wheels "$COMPONENT"
+      - if: matrix.component == 'platform'
+        run: uv run --locked --extra conformance python -I -m unittest discover -s tests -p test_checkout_packages.py -v
+        working-directory: platform
+      - run: python3 tools/checks.py report "$COMPONENT" "$RUNNER_TEMP/checks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.component }}
+          path: ${{ runner.temp }}/checks/
+          if-no-files-found: error
+          retention-days: 7
+  sp1-build:
+    needs: plan
+    if: needs.plan.outputs.proof == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      manifest_sha256: ${{ steps.guests.outputs.manifest_sha256 }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,18 +96,81 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.12.5"
-      - if: matrix.component == 'engines' || matrix.component == 'fabric'
-        run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
-      - run: ./kryvola setup "$COMPONENT"
+      - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt
+      - run: ./kryvola setup engines
+      - id: guests
+        run: uv run --locked python tools/ci.py sp1-guests
+        working-directory: engines
+      - id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: sp1-guests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: engines/build/sp1/elf/
+          if-no-files-found: error
+          retention-days: 1
+      - run: python3 tools/checks.py report sp1-build "$RUNNER_TEMP/checks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}-sp1-build
+          path: ${{ runner.temp }}/checks/
+          if-no-files-found: error
+          retention-days: 7
+  sp1-host:
+    needs: sp1-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [sp1-measurements, sp1-qualification]
+    env:
+      SP1_STAGE: ${{ matrix.stage }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt
+      - name: Install SP1 host protobuf prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends protobuf-compiler libprotobuf-dev
+          protoc --version
+      - run: ./kryvola setup engines
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.sp1-build.outputs.artifact_id }}
+          merge-multiple: true
+          path: engines/build/sp1/elf/
+      - run: uv run --locked python tools/ci.py "$SP1_STAGE" --manifest-sha256 "$GUEST_MANIFEST_SHA256"
+        working-directory: engines
         env:
-          COMPONENT: ${{ matrix.component }}
-      - run: ./kryvola check "$COMPONENT"
+          GUEST_MANIFEST_SHA256: ${{ needs.sp1-build.outputs.manifest_sha256 }}
+      - run: python3 tools/checks.py report "$SP1_STAGE" "$RUNNER_TEMP/checks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.stage }}
+          path: ${{ runner.temp }}/checks/
+          if-no-files-found: error
+          retention-days: 7
+  summary:
+    name: Required checkout checks
+    if: ${{ always() }}
+    needs: [plan, checks, sp1-build, sp1-host]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: check-${{ github.run_id }}-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/checks/
+      - run: python3 tools/checks.py verify "$RUNNER_TEMP/checks"
         env:
-          COMPONENT: ${{ matrix.component }}
-      - if: matrix.component == 'fabric' || matrix.component == 'ml'
-        run: ./kryvola wheels "$COMPONENT"
-        env:
-          COMPONENT: ${{ matrix.component }}
-      - if: matrix.component == 'platform'
-        run: uv run --locked --extra conformance python -I -m unittest discover -s tests -p test_checkout_packages.py -v
-        working-directory: platform
+          EXPECTED_CHECKS: ${{ needs.plan.outputs.expected }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
