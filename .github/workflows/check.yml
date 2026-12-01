@@ -1,0 +1,58 @@
+name: Monorepo checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monorepo-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  entrypoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+  spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: spec/.node-version
+      - run: npm install --global pnpm@12.5.1
+      - run: ./kryvola setup spec
+      - run: ./kryvola check spec
+  component:
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [engines, fabric, ml, platform]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - if: matrix.component == 'engines' || matrix.component == 'fabric'
+        run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
+      - run: ./kryvola setup "$COMPONENT"
+        env:
+          COMPONENT: ${{ matrix.component }}
+      - run: ./kryvola check "$COMPONENT"
+        env:
+          COMPONENT: ${{ matrix.component }}

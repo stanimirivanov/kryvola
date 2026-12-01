@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Run existing Kryvola component tools from any working directory."""
+
+import argparse
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+COMPONENTS = ("spec", "engines", "fabric", "ml", "platform")
+UV_VERSION = "0.12.5"
+
+
+def uv_command():
+    if shutil.which("uv"):
+        version = subprocess.check_output(["uv", "--version"], text=True).split()
+        if version[:2] == ["uv", UV_VERSION]:
+            return ["uv"]
+    return ["uvx", "--from", f"uv=={UV_VERSION}", "uv"]
+
+
+def run(action, component):
+    if component == "spec":
+        command = (
+            ["pnpm", "install", "--frozen-lockfile"] if action == "setup" else ["pnpm", "check"]
+        )
+    else:
+        extras = ["--extra", "conformance"] if component in {"fabric", "platform"} else []
+        if action == "setup":
+            operation = ["sync", "--locked", *extras]
+        else:
+            operation = ["run", "--locked", *extras, "python", "tools/verify.py", "fast"]
+        command = [*uv_command(), *operation]
+    print(f"{component} > {shlex.join(command)}", flush=True)
+    subprocess.run(command, cwd=ROOT / component, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("setup", "check"))
+    parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
+    args = parser.parse_args()
+    components = tuple(dict.fromkeys(args.components)) or COMPONENTS
+    unknown = set(components) - set(COMPONENTS)
+    if unknown:
+        parser.error(f"unknown component: {', '.join(sorted(unknown))}")
+    try:
+        for component in components:
+            run(args.action, component)
+    except subprocess.CalledProcessError as error:
+        return error.returncode if error.returncode > 0 else 128 - error.returncode
+    except FileNotFoundError as error:
+        print(f"Required tool unavailable: {error.filename}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
