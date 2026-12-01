@@ -351,7 +351,7 @@ def image_check(image, contents):
     require(result.returncode == 2 and result.stderr == b"EVALUATOR_ARGUMENT\n")
 
 
-def prepare():
+def prepare(*, build_dir=None):
     source = release.run("git", "rev-parse", "HEAD", capture_output=True, text=True).stdout.strip()
     require(
         not release.run("git", "status", "--porcelain", capture_output=True, text=True).stdout
@@ -368,7 +368,7 @@ def prepare():
         "RAYON_NUM_THREADS": "2",
         "SOURCE_DATE_EPOCH": epoch,
     }
-    with native_build.artifacts(epoch) as artifacts:
+    with native_build.artifacts(epoch, build_dir=build_dir) as artifacts:
         assemble(source, env, artifacts)
 
 

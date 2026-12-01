@@ -3,11 +3,23 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import m1_candidate as candidate
 
 
 class CandidateTests(unittest.TestCase):
+    def test_local_tag_is_only_a_lookup_and_must_match_config_digest(self):
+        source = "a" * 40
+        image = f"kryvola-m1-candidate:{source}"
+        record = {"source": source, "engine_config_sha256": "b" * 64}
+        with patch.object(candidate, "image_config", return_value="b" * 64) as config:
+            self.assertEqual(candidate.verified_image(record), image)
+            config.assert_called_once_with(image)
+        with patch.object(candidate, "image_config", return_value="c" * 64):
+            with self.assertRaisesRegex(ValueError, "image mismatch"):
+                candidate.verified_image(record)
+
     def test_composition_rejects_mixed_origins_and_changed_bytes(self):
         source = "a" * 40
         inputs = {"source": source, "tree": "b" * 40}

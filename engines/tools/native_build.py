@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -145,11 +145,16 @@ def subjects(folder):
 
 
 @contextmanager
-def artifacts(epoch):
+def artifacts(epoch, *, build_dir=None):
     tag, reference = image()
     try:
-        with tempfile.TemporaryDirectory(prefix="m1-native-subjects-") as tmp:
-            yield build(Path(tmp), reference, epoch)
+        directory = (
+            tempfile.TemporaryDirectory(prefix="m1-native-subjects-")
+            if build_dir is None
+            else nullcontext(build_dir)
+        )
+        with directory as path:
+            yield build(Path(path), reference, epoch)
     finally:
         run("docker", "image", "rm", tag)
 

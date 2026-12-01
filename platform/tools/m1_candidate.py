@@ -1,6 +1,7 @@
 """Build and validate a development candidate from the current clean checkout."""
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -17,6 +18,8 @@ else:
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "platform/build/m1-candidates"
+NATIVE_BUILD = OUTPUT.parent / "m1-native-work"
+ENGINE_BUILDER_TAG = "kryvola-cpu-engine:local"
 FORMATS = {
     "engines": "engines-m1-v1",
     "fabric": "fabric-m1-publication-v1",
@@ -149,6 +152,17 @@ def verify(folder, inputs=None):
     return saved
 
 
+def engine_tag(source):
+    require(re.fullmatch(r"[a-f0-9]{40}", source), "invalid image source")
+    return f"kryvola-m1-candidate:{source}"
+
+
+def verified_image(record):
+    image = engine_tag(record["source"])
+    require(image_config(image) == record["engine_config_sha256"], "local image mismatch")
+    return image
+
+
 def run_builder(role, path, scratch):
     component = ROOT / role
     module, function, installer = BUILDERS[role]
@@ -158,6 +172,7 @@ def run_builder(role, path, scratch):
     env = os.environ | {"TMPDIR": str(scratch), "CARGO_BUILD_JOBS": "2"}
     if not (component / "build/release-tools/syft").is_file():
         subprocess.run([*uv, "python", *installer], cwd=component, env=env, check=True, timeout=300)
+    build_dir = [str(NATIVE_BUILD)] if role == "engines" else []
     subprocess.run(
         [
             *uv,
@@ -168,10 +183,12 @@ def run_builder(role, path, scratch):
             "import sys\n"
             "builder = import_module(sys.argv[1])\n"
             "builder.OUTPUT = Path(sys.argv[3])\n"
-            "getattr(builder, sys.argv[2])()",
+            "options = {'build_dir': Path(sys.argv[4])} if len(sys.argv) > 4 else {}\n"
+            "getattr(builder, sys.argv[2])(**options)",
             module,
             function,
             str(path),
+            *build_dir,
         ],
         cwd=component,
         env=env,
@@ -181,11 +198,17 @@ def run_builder(role, path, scratch):
 
 
 def build(inputs):
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with (OUTPUT.parent / "m1-candidate.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return build_locked(inputs)
+
+
+def build_locked(inputs):
     destination = OUTPUT / inputs["source"]
     if destination.exists():
         return destination
     subprocess.run(["python3", ROOT / "tools/contracts.py"], check=True, timeout=30)
-    OUTPUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=OUTPUT) as temporary:
         work = Path(temporary)
         candidate, scratch = work / "out", work / "scratch"
@@ -197,8 +220,12 @@ def build(inputs):
         require(source_identity() == inputs, "source changed during build")
         raw = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
         (candidate / "candidate.json").write_text(raw)
-        image = "sha256:" + record["engine_config_sha256"]
-        require(image_config(image) == record["engine_config_sha256"], "local image mismatch")
+        subprocess.run(
+            ["docker", "image", "tag", ENGINE_BUILDER_TAG, engine_tag(record["source"])],
+            check=True,
+            timeout=30,
+        )
+        verified_image(record)
         candidate.rename(destination)
     return destination
 
@@ -210,8 +237,7 @@ def main():
     inputs = source_identity()
     folder = build(inputs) if args.command == "build" else OUTPUT / inputs["source"]
     manifest = verify(folder, inputs)
-    image = "sha256:" + manifest["engine_config_sha256"]
-    require(image_config(image) == manifest["engine_config_sha256"], "local image mismatch")
+    verified_image(manifest)
     print(json.dumps({"candidate": str(folder), "sha256": sha(folder / "candidate.json")}))
 
 
