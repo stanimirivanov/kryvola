@@ -18,9 +18,9 @@ Pass component names such as `./kryvola check spec ml` to run a subset. The
 current root check runs the full Spec check and the original fast runtime checks.
 The [verification inventory](docs/migration/baseline.md#verification-to-carry-forward)
 lists the heavier qualification jobs that later migration steps bring across.
-For now the Platform conformance extra still uses its pinned historical Fabric
-wheel. The same-checkout package work is tracked in
-[issue #5](https://github.com/stanimirivanov/kryvola/issues/5).
+Platform's conformance extra installs Fabric from this checkout.
+[Packaging and historical replay](docs/migration/packages.md) explains how to
+verify the installed wheels and replay the original published inputs.
 
 After editing a contract, run `./kryvola contracts` once. It regenerates and
 stages the same outputs for all consumers. Native regeneration uses the

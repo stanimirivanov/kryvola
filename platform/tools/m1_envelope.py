@@ -22,7 +22,7 @@ def source(raw):
     try:
         for path, digest in raw["harness_sha256"].items():
             data = subprocess.check_output(
-                ["git", "show", "HEAD:" + path], cwd=c.m1.ROOT, stderr=subprocess.PIPE
+                ["git", "show", "HEAD:./" + path], cwd=c.m1.ROOT, stderr=subprocess.PIPE
             )
             require(hashlib.sha256(data).hexdigest() == digest)
     except subprocess.CalledProcessError:

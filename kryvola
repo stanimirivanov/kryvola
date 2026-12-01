@@ -7,9 +7,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
 COMPONENTS = ("spec", "engines", "fabric", "ml", "platform")
+WHEEL_COMPONENTS = ("fabric", "ml")
 UV_VERSION = "0.12.5"
 
 
@@ -37,13 +39,32 @@ def run(action, component):
     subprocess.run(command, cwd=ROOT / component, check=True)
 
 
+def check_wheel(component):
+    root = ROOT / component
+    uv = uv_command()
+    extras = ["--extra", "conformance"] if component == "fabric" else []
+    with TemporaryDirectory(prefix="kryvola-wheel-") as stage:
+        subprocess.run(
+            [*uv, "build", "--no-build-isolation", "--wheel", "--out-dir", stage],
+            cwd=root,
+            check=True,
+        )
+        (wheel,) = Path(stage).glob("*.whl")
+        subprocess.run(
+            [*uv, "run", "--locked", *extras, "python", "tools/check_wheel.py", "--wheel", wheel],
+            cwd=root,
+            check=True,
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "check", "contracts"))
+    parser.add_argument("action", choices=("setup", "check", "contracts", "wheels"))
     parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
     args = parser.parse_args()
-    components = tuple(dict.fromkeys(args.components)) or COMPONENTS
-    unknown = set(components) - set(COMPONENTS)
+    available = WHEEL_COMPONENTS if args.action == "wheels" else COMPONENTS
+    components = tuple(dict.fromkeys(args.components)) or available
+    unknown = set(components) - set(available)
     if unknown:
         parser.error(f"unknown component: {', '.join(sorted(unknown))}")
     try:
@@ -60,7 +81,10 @@ def main():
             subprocess.run([sys.executable, ROOT / "tools/contracts.py", "--write"], check=True)
             return 0
         for component in components:
-            run(args.action, component)
+            if args.action == "wheels":
+                check_wheel(component)
+            else:
+                run(args.action, component)
     except subprocess.CalledProcessError as error:
         return error.returncode if error.returncode > 0 else 128 - error.returncode
     except FileNotFoundError as error:
