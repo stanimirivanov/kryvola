@@ -59,7 +59,7 @@ def check_wheel(component):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "check", "contracts", "wheels"))
+    parser.add_argument("action", choices=("setup", "check", "contracts", "wheels", "candidate"))
     parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
     args = parser.parse_args()
     available = WHEEL_COMPONENTS if args.action == "wheels" else COMPONENTS
@@ -68,6 +68,24 @@ def main():
     if unknown:
         parser.error(f"unknown component: {', '.join(sorted(unknown))}")
     try:
+        if args.action == "candidate":
+            if args.components:
+                parser.error("candidate builds the complete M1 package set")
+            subprocess.run(
+                [
+                    *uv_command(),
+                    "run",
+                    "--locked",
+                    "--extra",
+                    "conformance",
+                    "python",
+                    "tools/m1_candidate.py",
+                    "build",
+                ],
+                cwd=ROOT / "platform",
+                check=True,
+            )
+            return 0
         if args.action == "contracts":
             if args.components:
                 parser.error("contracts refreshes every consumer")

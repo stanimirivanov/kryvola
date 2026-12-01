@@ -351,7 +351,7 @@ def image_check(image, contents):
     require(result.returncode == 2 and result.stderr == b"EVALUATOR_ARGUMENT\n")
 
 
-def prepare():
+def prepare(*, build_dir=None):
     source = release.run("git", "rev-parse", "HEAD", capture_output=True, text=True).stdout.strip()
     require(
         not release.run("git", "status", "--porcelain", capture_output=True, text=True).stdout
@@ -368,11 +368,12 @@ def prepare():
         "RAYON_NUM_THREADS": "2",
         "SOURCE_DATE_EPOCH": epoch,
     }
-    with native_build.artifacts(epoch) as artifacts:
-        assemble(source, env, artifacts)
+    with native_build.artifacts(epoch, build_dir=build_dir) as artifacts:
+        # A local checkout may also need to compile the independent RPC fixture.
+        assemble(source, env, artifacts, boundary_timeout=1800 if build_dir is not None else 600)
 
 
-def assemble(source, env, artifacts):
+def assemble(source, env, artifacts, *, boundary_timeout=600):
     release.run(
         sys.executable,
         ROOT / "tools/cpu_boundary.py",
@@ -381,6 +382,7 @@ def assemble(source, env, artifacts):
         "--evaluator",
         artifacts / "kryvola-cpu-evaluator",
         env=env,
+        timeout=boundary_timeout,
     )
     release.run(
         sys.executable,

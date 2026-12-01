@@ -86,7 +86,8 @@ class NativeReleaseInputTests(unittest.TestCase):
                 m1.release, "run", side_effect=RuntimeError("boundary reached")
             ) as run:
                 with self.assertRaisesRegex(RuntimeError, "boundary reached"):
-                    m1.assemble("a" * 40, {}, artifacts)
+                    m1.assemble("a" * 40, {}, artifacts, boundary_timeout=1800)
+            self.assertEqual(run.call_args.kwargs["timeout"], 1800)
             args = run.call_args.args
             self.assertEqual(
                 args[1:],
