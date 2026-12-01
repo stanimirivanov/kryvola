@@ -1,4 +1,4 @@
-"""Build local role images from verified published artifacts, never sibling source."""
+"""Build local role images from verified packages."""
 
 import hashlib
 import json
@@ -99,12 +99,20 @@ def requirements(lock, path):
 @contextmanager
 def prepare(locked):
     assets.verify(locked)
+    engine = json.loads((assets.OUTPUT / "engines/image.json").read_bytes())["image"]
+    with package_images(locked["services"], assets.OUTPUT, engine) as images:
+        subprocess.run(["docker", "pull", engine], check=True, timeout=180)
+        yield images
+
+
+@contextmanager
+def package_images(services, packages, engine_image):
     m1_identity.install()
-    fabric, engine, ml = (assets.OUTPUT / role for role in ("fabric", "engines", "ml"))
+    fabric, engine, ml = (packages / role for role in ("fabric", "engines", "ml"))
     images = {}
     tags = []
     try:
-        with tempfile.TemporaryDirectory(prefix="m1-published-context-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="m1-package-context-") as tmp:
             root = Path(tmp)
             for role in ("runtime", "owner", "ray"):
                 folder = root / role
@@ -135,7 +143,7 @@ def prepare(locked):
                             shutil.copyfile(wheel, folder / wheel.name)
                         requirements(ml / "uv.lock", folder / "requirements.txt")
                     recipe = f"""FROM {UV} AS uv
-    FROM {locked["services"]["python"]}
+    FROM {services["python"]}
     COPY --from=uv /uv /usr/local/bin/uv
     COPY requirements.txt /opt/packages/requirements.txt
 RUN uv venv --python /usr/local/bin/python3 /opt/venv
@@ -166,16 +174,15 @@ RUN uv pip sync --python /opt/venv/bin/python --require-hashes \\
                 images[role] = subprocess.check_output(
                     ["docker", "image", "inspect", tag, "--format", "{{.Id}}"], text=True
                 ).strip()
-        images["engine"] = json.loads((engine / "image.json").read_bytes())["image"]
-        subprocess.run(["docker", "pull", images["engine"]], check=True, timeout=180)
+        images["engine"] = engine_image
         yield images
     finally:
         for tag in tags:
             subprocess.run(["docker", "image", "rm", tag], check=False, capture_output=True)
 
 
-def fixture(destination):
-    (wheel,) = (assets.OUTPUT / "ml").glob("*.whl")
+def fixture(destination, *, packages=assets.OUTPUT):
+    (wheel,) = (packages / "ml").glob("*.whl")
     with ZipFile(wheel) as archive:
         value = json.loads(archive.read("kryvola_ml/_wire/fixtures.json"))["ExecuteRequest"]
     destination.write_text(json.dumps(value))

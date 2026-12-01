@@ -1,4 +1,4 @@
-"""P-M1 real owner-to-owner qualification over admitted published artifacts."""
+"""Real owner-to-owner qualification over installed M1 packages."""
 
 import base64
 import hashlib
@@ -16,10 +16,9 @@ from pathlib import Path
 from zipfile import ZipFile
 
 if __package__:
-    from . import m1, m1_assets, m1_images
+    from . import m1, m1_images
 else:
     import m1
-    import m1_assets
     import m1_images
 
 
@@ -172,8 +171,9 @@ def check_logs(raw, markers):
         raise ValueError("M1_INFERENCE_LOG_SECRET")
 
 
-def validate_report(value, locked):
+def validate_report(value, locked, *, local=None):
     code = "M1_INFERENCE_REPORT"
+    provenance = m1.package_evidence(locked, local)
     require(
         set(value)
         == {
@@ -182,7 +182,6 @@ def validate_report(value, locked):
             "owner_reference_match",
             "logs_clean",
             "bounds_checked",
-            "release_manifests",
             "history",
             "broker",
             "images",
@@ -192,11 +191,14 @@ def validate_report(value, locked):
             "invocation",
             "execution",
             "engine_config_sha256",
-        },
+        }
+        | set(provenance),
         code,
     )
-    require(value["schema_version"] == "platform-m1-inference-v1", code)
-    require(value["engine_config_sha256"] == locked["permissions"]["image_sha256"], code)
+    version = "platform-m1-local-inference-v1" if local else "platform-m1-inference-v1"
+    require(value["schema_version"] == version, code)
+    engine_digest = local.engine_config_sha256 if local else locked["permissions"]["image_sha256"]
+    require(value["engine_config_sha256"] == engine_digest, code)
     require(re.fullmatch("kryvola-m1-[0-9a-f]{12}", value["invocation"]), code)
     execution = value["execution"]
     require(
@@ -230,14 +232,7 @@ def validate_report(value, locked):
         ),
         code,
     )
-    require(
-        value["release_manifests"]
-        == {
-            role: component["assets"]["manifest.json"]["sha256"]
-            for role, component in locked["components"].items()
-        },
-        code,
-    )
+    require(all(value[key] == expected for key, expected in provenance.items()), code)
     for field, bound in (("history", 128), ("broker", 8)):
         observed = value[field]
         require(set(observed) == {"events", "payload_max_bytes"}, code)
@@ -474,7 +469,7 @@ class Operator:
         return token
 
 
-def provision(stack, operator, locked, *, reuse_worker=False):
+def provision(stack, operator, *, reuse_worker=False):
     prepared = operator.prepared
     operation, plan = prepared["operation"], prepared["plan"]
     identity = {
@@ -585,11 +580,11 @@ for name in ('database-release', 'release.json'):
         "receipt": operator.grant("receipt_grants", {**exact, **worker}, "worker"),
     }
     operator.save()
-    with ZipFile(next((m1_assets.OUTPUT / "ml").glob("*.whl"))) as wheel:
+    with ZipFile(next((stack.packages / "ml").glob("*.whl"))) as wheel:
         request = json.loads(wheel.read("kryvola_ml/_wire/fixtures.json"))["ExecuteRequest"]
     request.update(
         operation=operation,
-        engine_digest=locked["permissions"]["image_sha256"],
+        engine_digest=stack.engine_digest,
         program_digest=plan["program_digest"],
         parameter_set_digest=plan["parameters"]["parameter_set_digest"],
         required_operators=plan["operators"],
@@ -799,7 +794,7 @@ sys.stdout.buffer.write(
     return identifier, stack.wait(decision, seconds=40)
 
 
-def evidence(stack, owner, operator, identifier, decision, opened, locked):
+def evidence(stack, owner, operator, identifier, decision, opened):
     where = scope_sql(operator.prepared["operation"])
     require(opened["assurance"] == "CONFIDENTIALITY_ONLY")
     require(operator.prepared["consent"]["allow_unverified_release"] is True)
@@ -888,7 +883,7 @@ def evidence(stack, owner, operator, identifier, decision, opened, locked):
         require(observed["Config"]["Image"] == stack.env["M1_" + image_role + "_IMAGE"])
         images[role] = observed["Image"]
         logs.append(capture(["docker", "logs", container], 1 << 20))
-    image = json.loads((m1_assets.OUTPUT / "engines/image-subject.json").read_bytes())
+    image = json.loads((stack.packages / "engines/image-subject.json").read_bytes())
     engine_config = m1_images.image_config(stack.env["M1_ENGINE_IMAGE"])
     require(engine_config == image["config_sha256"])
     logs += [
@@ -927,7 +922,9 @@ def evidence(stack, owner, operator, identifier, decision, opened, locked):
     require(audit == {"stage": "AUDITED", "logs_clean": True, "negative_control": True})
     return validate_report(
         {
-            "schema_version": "platform-m1-inference-v1",
+            "schema_version": (
+                "platform-m1-local-inference-v1" if stack.local else "platform-m1-inference-v1"
+            ),
             "assurance": opened["assurance"],
             "owner_reference_match": opened["owner_reference_match"],
             "logs_clean": audit["logs_clean"],
@@ -941,10 +938,7 @@ def evidence(stack, owner, operator, identifier, decision, opened, locked):
                 "release_digest": decision["release-signature"]["payload_digest"],
                 "output_manifest_digest": decision["release"]["output_manifest_digest"],
             },
-            "release_manifests": {
-                role: c["assets"]["manifest.json"]["sha256"]
-                for role, c in locked["components"].items()
-            },
+            **m1.package_evidence(stack.locked, stack.local),
             "history": history["observed"],
             "broker": {"events": len(notices), "payload_max_bytes": maximum},
             "images": images,
@@ -953,7 +947,8 @@ def evidence(stack, owner, operator, identifier, decision, opened, locked):
             "release_assurance": decision["release"]["assurance"],
             "frozen_reference_sha256": opened["frozen_reference_sha256"],
         },
-        locked,
+        stack.locked,
+        local=stack.local,
     )
 
 
@@ -968,7 +963,6 @@ def qualify(*, stack=None, request_id=None, observer=None):
             not (stack.folder / ("owner-session-" + request_id + ".log")).exists(),
             "M1_REQUEST_REPLAYED",
         )
-    locked = m1_assets.load()
     if owned:
         stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6))
     resources = ExitStack()
@@ -980,7 +974,7 @@ def qualify(*, stack=None, request_id=None, observer=None):
             stack.verify()
         resources.enter_context(serial_request(stack))
         boundaries = [time.monotonic_ns()]
-        owner = OwnerSession(stack, locked["permissions"]["image_sha256"], request_id=request_id)
+        owner = OwnerSession(stack, stack.engine_digest, request_id=request_id)
         prepared = owner.receive()
         require(prepared["stage"] == "PREPARED")
         require(
@@ -998,7 +992,7 @@ def qualify(*, stack=None, request_id=None, observer=None):
                 break
             require(message["stage"] == "GRANT")
             owner.send({"token": operator.owner_grant(message)})
-        actual = provision(stack, operator, locked, reuse_worker=not owned)
+        actual = provision(stack, operator, reuse_worker=not owned)
         boundaries.append(time.monotonic_ns())
         phase("EXECUTION_PROVISIONED")
         identifier, decision = run_workflow(stack, actual)
@@ -1035,7 +1029,7 @@ def qualify(*, stack=None, request_id=None, observer=None):
             owner.send({"token": operator.owner_grant(message)})
         require(message["owner_reference_match"] is True)
         boundaries.append(time.monotonic_ns())
-        result = evidence(stack, owner, operator, identifier, decision, message, locked)
+        result = evidence(stack, owner, operator, identifier, decision, message)
         if observer is not None:
             observer(
                 {

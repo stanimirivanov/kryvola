@@ -19,3 +19,18 @@ their isolated build directories.
 This is a local development artifact with distribution denied and production
 disabled. Keep its native bytes within the local build environment. The
 published-asset verifier continues to require the original signed evidence.
+
+## Run encrypted inference locally
+
+Run `./kryvola dev infer` from the clean checkout. It builds or verifies the
+candidate for the current revision, starts the existing isolated Compose roles,
+and runs one real owner-to-owner encrypted request against the frozen reference.
+Use `./kryvola dev infer --warm` to run a second request on the same service
+processes and verify that the durable execution and disclosure evidence differs.
+Each invocation tears down its fixture and prints evidence bound to the exact
+candidate manifest. The local mode uses the packaged wheels and local Engine
+image, with no downloads from Kryvola Releases.
+
+For historical startup replay, use `uv run --locked python -m tools.m1 install`
+and `uv run --locked python -m tools.m1 ci` from `platform/`. Those commands use
+the published locks, signatures, and image pins.

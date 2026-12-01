@@ -59,15 +59,37 @@ def check_wheel(component):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup", "check", "contracts", "wheels", "candidate"))
+    parser.add_argument("action", choices=("setup", "check", "contracts", "wheels", "candidate", "dev"))
     parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
+    parser.add_argument("--warm", action="store_true", help="repeat dev infer on the same services")
     args = parser.parse_args()
+    if args.warm and args.action != "dev":
+        parser.error("--warm requires dev infer")
+    if args.action == "dev" and args.components != ["infer"]:
+        parser.error("dev requires infer")
     available = WHEEL_COMPONENTS if args.action == "wheels" else COMPONENTS
     components = tuple(dict.fromkeys(args.components)) or available
     unknown = set(components) - set(available)
-    if unknown:
+    if unknown and args.action != "dev":
         parser.error(f"unknown component: {', '.join(sorted(unknown))}")
     try:
+        if args.action == "dev":
+            subprocess.run(
+                [
+                    *uv_command(),
+                    "run",
+                    "--locked",
+                    "--extra",
+                    "conformance",
+                    "python",
+                    "-m",
+                    "tools.m1_dev",
+                    *(["--warm"] if args.warm else []),
+                ],
+                cwd=ROOT / "platform",
+                check=True,
+            )
+            return 0
         if args.action == "candidate":
             if args.components:
                 parser.error("candidate builds the complete M1 package set")

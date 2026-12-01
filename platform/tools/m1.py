@@ -1,4 +1,4 @@
-"""P-M1: verified published local services; no successful inference qualification."""
+"""Start and verify the packaged M1 services on a local Docker host."""
 
 import argparse
 import json
@@ -14,9 +14,10 @@ from pathlib import Path
 
 if __package__:
     from . import m1_assets as assets
-    from . import m1_credentials, m1_identity, m1_images
+    from . import m1_candidate, m1_credentials, m1_identity, m1_images
 else:
     import m1_assets as assets
+    import m1_candidate
     import m1_credentials
     import m1_identity
     import m1_images
@@ -159,17 +160,38 @@ def check():
     return locked
 
 
+def package_evidence(locked, local=None):
+    if local is not None:
+        return local.evidence()
+    return {
+        "release_manifests": {
+            role: item["assets"]["manifest.json"]["sha256"]
+            for role, item in locked["components"].items()
+        }
+    }
+
+
 class Stack:
-    def __init__(self, project, *, root=None):
+    def __init__(self, project, *, root=None, candidate=None):
         if not re.fullmatch(r"kryvola-m1-[a-f0-9]{12}", project):
             raise ValueError("M1_PROJECT_REJECTED")
         self.project, self.token = project, secrets.token_hex(24)
         self.folder = (root or ROOT / "build/m1-runs") / project
+        self.candidate = candidate
+        self.packages = assets.OUTPUT if candidate is None else candidate
+        self.local: m1_candidate.LocalCandidate | None = None
+        self.locked: dict
         self.owned = False
         self.configured = False
         self.building = False
         self.resources = ExitStack()
         self.env = dict(os.environ)
+
+    @property
+    def engine_digest(self):
+        if self.local is not None:
+            return self.local.engine_config_sha256
+        return self.locked["permissions"]["image_sha256"]
 
     def compose(self, *args, payload=None):
         return subprocess.check_output(
@@ -204,8 +226,15 @@ class Stack:
         return result
 
     def prepare(self):
-        locked = check()
-        assets.verify(locked)
+        self.locked = check()
+        if self.candidate is None:
+            assets.verify(self.locked)
+            package_images = m1_images.prepare(self.locked)
+        else:
+            self.local = m1_candidate.load(self.candidate)
+            package_images = m1_images.package_images(
+                self.locked["services"], self.packages, self.local.image
+            )
         endpoint = os.environ.get("DOCKER_HOST")
         if not endpoint:
             context = json.loads(
@@ -232,7 +261,7 @@ class Stack:
         )
         self.owned = True
         self.building = True
-        images = self.resources.enter_context(m1_images.prepare(locked))
+        images = self.resources.enter_context(package_images)
         identity = self.folder / "identity"
         identity.mkdir(mode=0o700)
         socket_folder = Path(
@@ -249,7 +278,7 @@ class Stack:
             state.chmod(0o777)
         context = self.folder / "context"
         context.mkdir()
-        m1_images.fixture(context / "execute-fixture.json")
+        m1_images.fixture(context / "execute-fixture.json", packages=self.packages)
         values = {
             "M1_PROJECT": self.project,
             "M1_TOKEN": self.token,
@@ -257,9 +286,9 @@ class Stack:
             "M1_SOCKET": str(socket_folder),
             "M1_CONTEXT": str(context),
             "M1_TEMPORAL_PASSWORD": password,
-            "M1_ENGINE_DIGEST": locked["permissions"]["image_sha256"],
+            "M1_ENGINE_DIGEST": self.engine_digest,
         }
-        for role, image in (locked["services"] | images).items():
+        for role, image in (self.locked["services"] | images).items():
             values["M1_" + role.upper().replace("-", "_") + "_IMAGE"] = image
         # Explicit runner values take precedence over any inherited M1 overrides.
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("M1_")} | values
@@ -422,15 +451,14 @@ class Stack:
             state = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
             assets.require(state["State"]["Running"], "M1_PROCESS_EXITED")
         return {
-            "schema_version": "platform-m1-startup-v1",
+            "schema_version": "platform-m1-local-startup-v1"
+            if self.local
+            else "platform-m1-startup-v1",
             "migrations": count,
             "runtime_mtls": True,
             "engine_status": "CREATED",
             "inference_executed": False,
-            "release_manifests": {
-                r: i["assets"]["manifest.json"]["sha256"]
-                for r, i in assets.load()["components"].items()
-            },
+            **package_evidence(self.locked, self.local),
         }
 
     def close(self):

@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 if __package__:
@@ -42,6 +43,22 @@ INPUTS = (
     "ml/uv.lock",
     "platform/config/m1.lock.json",
 )
+
+
+@dataclass(frozen=True)
+class LocalCandidate:
+    source: str
+    manifest_sha256: str
+    components: dict[str, str]
+    engine_config_sha256: str
+    image: str
+
+    def evidence(self):
+        return {
+            "source": self.source,
+            "candidate_manifest_sha256": self.manifest_sha256,
+            "component_manifests": self.components,
+        }
 
 
 def require(condition, reason):
@@ -161,6 +178,17 @@ def verified_image(record):
     image = engine_tag(record["source"])
     require(image_config(image) == record["engine_config_sha256"], "local image mismatch")
     return image
+
+
+def load(folder):
+    record = verify(folder)
+    return LocalCandidate(
+        source=record["source"],
+        manifest_sha256=sha(folder / "candidate.json"),
+        components=record["components"],
+        engine_config_sha256=record["engine_config_sha256"],
+        image=verified_image(record),
+    )
 
 
 def run_builder(role, path, scratch):

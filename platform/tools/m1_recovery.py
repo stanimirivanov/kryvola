@@ -773,7 +773,7 @@ def run_case(case):
         }
         if not rejected:
             live.phase("RECOVERY_ADMITTED")
-            actual = live.provision(stack, operator, m1_assets.load())
+            actual = live.provision(stack, operator)
             pending_hashes = {
                 grant["token_sha256"]
                 for lane in ("registry_grants", "grants", "output_grants", "receipt_grants")
