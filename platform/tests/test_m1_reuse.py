@@ -110,16 +110,14 @@ class ReusableInferenceTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             stack = SimpleNamespace(
-                folder=Path(directory), owned=True, configured=True, close=Mock()
+                folder=Path(directory),
+                owned=True,
+                configured=True,
+                engine_digest="a" * 64,
+                close=Mock(),
             )
-            with (
-                patch(
-                    "tools.m1_inference.m1_assets.load",
-                    return_value={"permissions": {"image_sha256": "a" * 64}},
-                ),
-                patch(
-                    "tools.m1_inference.OwnerSession", side_effect=RuntimeError("owner unavailable")
-                ),
+            with patch(
+                "tools.m1_inference.OwnerSession", side_effect=RuntimeError("owner unavailable")
             ):
                 with self.assertRaisesRegex(RuntimeError, "owner unavailable"):
                     qualify(stack=stack, request_id="a" * 16)
