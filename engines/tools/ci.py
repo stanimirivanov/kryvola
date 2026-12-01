@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
@@ -78,6 +79,7 @@ def main() -> None:
             "sp1-guests",
             "sp1-measurements",
             "sp1-qualification",
+            "sp1-local",
             "verify",
         ],
     )
@@ -98,6 +100,14 @@ def main() -> None:
 
         install()
         qualify(args.role)
+    elif args.stage == "sp1-local":
+        import sp1_ci
+
+        with TemporaryDirectory(prefix="kryvola-sp1-") as temporary:
+            sp1_ci.ELF_DIR = Path(temporary) / "elf"
+            digest = sp1_ci.build_guests()
+            print(json.dumps(sp1_ci.measurements(digest), sort_keys=True))
+            sp1_ci.qualification(digest)
     else:
         from sp1_ci import build_guests, measurements, qualification
 
