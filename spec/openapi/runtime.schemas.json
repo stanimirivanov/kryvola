@@ -1,0 +1,429 @@
+{
+  "components": {
+    "schemas": {
+      "CreateUploadRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+          "byte_length": { "type": "integer", "minimum": 1, "maximum": 1073741824 }
+        },
+        "required": ["schema_version", "tenant_scope", "byte_length"],
+        "additionalProperties": false
+      },
+      "CreateUploadResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "upload_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" }
+        },
+        "required": ["schema_version", "upload_id"],
+        "additionalProperties": false
+      },
+      "FinalizeUploadRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "tenant_scope", "manifest_digest"],
+        "additionalProperties": false
+      },
+      "FinalizeUploadResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "manifest_digest"],
+        "additionalProperties": false
+      },
+      "RegisterKeyContextRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "key_context_ref": { "$ref": "../generated/control/KeyContextRef.schema.json" },
+          "key_context_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,21846}(?![\\s\\S])" }
+        },
+        "required": ["schema_version", "key_context_ref", "key_context_base64url"],
+        "additionalProperties": false
+      },
+      "CreateInputUploadRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "key_context_ref": { "$ref": "../generated/control/KeyContextRef.schema.json" },
+          "idempotency_key": { "$ref": "../generated/control/Operation.schema.json#/properties/idempotency_key" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "artifact_kind": { "type": "string", "enum": ["EVALUATION_KEY", "CIPHERTEXT"] },
+          "byte_length": { "type": "integer", "minimum": 1, "maximum": 1073741824 }
+        },
+        "required": ["schema_version", "key_context_ref", "idempotency_key", "manifest_digest", "artifact_kind", "byte_length"],
+        "additionalProperties": false
+      },
+      "RegisterComputeApprovalRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "plan_ref": { "$ref": "../generated/control/PlanRef.schema.json" },
+          "approval_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "plan_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,43691}(?![\\s\\S])" },
+          "consent_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,10923}(?![\\s\\S])" },
+          "approval_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,10923}(?![\\s\\S])" },
+          "signature_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,2731}(?![\\s\\S])" }
+        },
+        "required": ["schema_version", "plan_ref", "approval_digest", "plan_base64url", "consent_base64url", "approval_base64url", "signature_base64url"],
+        "additionalProperties": false
+      },
+      "RegisterComputeApprovalResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "approval_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "approval_digest"],
+        "additionalProperties": false
+      },
+      "AdmitApprovedOperationRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "operation": { "$ref": "../generated/control/Operation.schema.json" },
+          "approval_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "evaluation_key_manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "input_manifest_digests": {
+            "type": "array",
+            "items": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+            "minItems": 1,
+            "maxItems": 127
+          }
+        },
+        "required": ["schema_version", "operation", "approval_digest", "evaluation_key_manifest_digest", "input_manifest_digests"],
+        "additionalProperties": false
+      },
+      "CreateOperationRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "operation": { "$ref": "../generated/control/Operation.schema.json" },
+          "input_manifest_digests": {
+            "type": "array",
+            "items": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+            "minItems": 1,
+            "maxItems": 128
+          }
+        },
+        "required": ["schema_version", "operation", "input_manifest_digests"],
+        "additionalProperties": false
+      },
+      "OperationResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "operation": { "$ref": "../generated/control/Operation.schema.json" },
+          "public_status": { "anyOf": [{ "$ref": "../generated/control/PublicResultStatus.schema.json" }, { "type": "null" }] }
+        },
+        "required": ["schema_version", "operation", "public_status"],
+        "additionalProperties": false
+      },
+      "EnsureAttemptRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": {
+            "type": "object",
+            "properties": {
+              "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+              "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+              "operation_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+              "workflow_epoch": { "$ref": "../generated/control/Attempt.schema.json#/properties/workflow_epoch" },
+              "attempt_epoch": { "$ref": "../generated/control/Attempt.schema.json#/properties/attempt_epoch" }
+            },
+            "required": ["schema_version", "tenant_scope", "operation_id", "workflow_epoch", "attempt_epoch"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["schema_version", "attempt"],
+        "additionalProperties": false
+      },
+      "EnsureAttemptResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "lease_expires_unix_ms": { "$ref": "../generated/control/Operation.schema.json#/properties/deadline_unix_ms" }
+        },
+        "required": ["schema_version", "attempt", "lease_expires_unix_ms"],
+        "additionalProperties": false
+      },
+      "SelectResultRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "execution_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "output_manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "attempt", "execution_id", "output_manifest_digest"],
+        "additionalProperties": false
+      },
+      "SelectResultResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "outcome": { "type": "string", "enum": ["COMPUTE_SELECTED"] },
+          "execution_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "output_manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "outcome", "execution_id", "output_manifest_digest"],
+        "additionalProperties": false
+      },
+      "CancelOperationRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+          "operation_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "idempotency_key": { "$ref": "../generated/control/Operation.schema.json#/properties/idempotency_key" }
+        },
+        "required": ["schema_version", "tenant_scope", "operation_id", "idempotency_key"],
+        "additionalProperties": false
+      },
+      "CancellationPending": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "outcome": { "type": "string", "enum": ["CANCELLATION_PENDING"] }
+        },
+        "required": ["schema_version", "outcome"],
+        "additionalProperties": false
+      },
+      "Cancelled": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "outcome": { "type": "string", "enum": ["CANCELLED"] },
+          "fence": { "$ref": "../generated/control/Attempt.schema.json#/properties/fence" }
+        },
+        "required": ["schema_version", "outcome", "fence"],
+        "additionalProperties": false
+      },
+      "CancelOperationResponse": { "anyOf": [{ "$ref": "#/components/schemas/CancellationPending" }, { "$ref": "#/components/schemas/Cancelled" }] },
+      "IssueOutputGrantRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "execution_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": { "action": { "type": "string", "enum": ["RESERVE"] } },
+                "required": ["action"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string", "enum": ["PUT_PART"] },
+                  "upload_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+                  "part_index": { "type": "integer", "minimum": 0, "maximum": 1023 }
+                },
+                "required": ["action", "upload_id", "part_index"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": { "type": "string", "enum": ["PUT_MANIFEST", "FINALIZE", "ABORT"] },
+                  "upload_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" }
+                },
+                "required": ["action", "upload_id"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": ["schema_version", "attempt", "execution_id", "manifest_digest", "target"],
+        "additionalProperties": false
+      },
+      "IssueOutputGrantResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "expires_unix_ms": { "$ref": "../generated/control/Operation.schema.json#/properties/deadline_unix_ms" }
+        },
+        "required": ["schema_version", "expires_unix_ms"],
+        "additionalProperties": false
+      },
+      "PersistExecutionReceiptRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "execution_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "output_upload_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "receipt_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,43691}(?![\\s\\S])" },
+          "signature_base64url": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,2731}(?![\\s\\S])" }
+        },
+        "required": ["schema_version", "attempt", "execution_id", "output_upload_id", "receipt_base64url", "signature_base64url"],
+        "additionalProperties": false
+      },
+      "PersistExecutionReceiptResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "receipt_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "receipt_digest"],
+        "additionalProperties": false
+      },
+      "ReadComputeInputRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "attempt", "manifest_digest"],
+        "additionalProperties": false
+      },
+      "ReadReleasedOutputRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+          "disclosure_id": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "recipient": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "output_manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "tenant_scope", "disclosure_id", "recipient", "output_manifest_digest"],
+        "additionalProperties": false
+      },
+      "AuthorizeArtifactRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "manifest_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "purpose": { "type": "string", "enum": ["COMPUTE_READ", "COMPUTE_WRITE", "EVIDENCE_READ"] }
+        },
+        "required": ["schema_version", "attempt", "manifest_digest", "purpose"],
+        "additionalProperties": false
+      },
+      "AuthorizeArtifactResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "expires_unix_ms": { "$ref": "../generated/control/Operation.schema.json#/properties/deadline_unix_ms" }
+        },
+        "required": ["schema_version", "expires_unix_ms"],
+        "additionalProperties": false
+      },
+      "RuntimeError": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "code": {
+            "type": "string",
+            "enum": [
+              "INVALID_REQUEST",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "PAYLOAD_TOO_LARGE",
+              "QUOTA_EXCEEDED",
+              "ATTEMPT_EXPIRED",
+              "STALE_FENCE",
+              "IDEMPOTENCY_CONFLICT",
+              "UNAVAILABLE"
+            ]
+          }
+        },
+        "required": ["schema_version", "code"],
+        "additionalProperties": false
+      },
+      "AbortUploadRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" }
+        },
+        "required": ["schema_version", "attempt"],
+        "additionalProperties": false
+      },
+      "RegisterExecutionRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "attempt": { "$ref": "../generated/control/Attempt.schema.json" },
+          "execution_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "plan_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" },
+          "policy_digest": { "$ref": "../generated/control/Operation.schema.json#/properties/policy_digest" }
+        },
+        "required": ["schema_version", "attempt", "execution_id", "plan_digest", "policy_digest"],
+        "additionalProperties": false
+      },
+      "FenceRecoveryRequest": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "tenant_scope": { "$ref": "../generated/control/Operation.schema.json#/properties/tenant_scope" },
+          "operation_id": { "$ref": "../generated/control/Operation.schema.json#/properties/operation_id" },
+          "workflow_epoch": { "$ref": "../generated/control/Attempt.schema.json#/properties/workflow_epoch" }
+        },
+        "required": ["schema_version", "tenant_scope", "operation_id", "workflow_epoch"],
+        "additionalProperties": false
+      },
+      "RecoveryFenceResponse": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "outcome": { "type": "string", "enum": ["RECOVERY_FENCED"] },
+          "fence": { "$ref": "../generated/control/Attempt.schema.json#/properties/fence" },
+          "successor_epoch": { "$ref": "../generated/control/Attempt.schema.json#/properties/workflow_epoch" }
+        },
+        "required": ["schema_version", "outcome", "fence", "successor_epoch"],
+        "additionalProperties": false
+      },
+      "RuntimeForbiddenError": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "code": { "type": "string", "enum": ["FORBIDDEN"] }
+        },
+        "required": ["schema_version", "code"],
+        "additionalProperties": false
+      },
+      "RuntimeNotFoundError": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "code": { "type": "string", "enum": ["NOT_FOUND"] }
+        },
+        "required": ["schema_version", "code"],
+        "additionalProperties": false
+      },
+      "RuntimeConflictError": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "code": { "type": "string", "enum": ["ATTEMPT_EXPIRED", "STALE_FENCE", "IDEMPOTENCY_CONFLICT"] }
+        },
+        "required": ["schema_version", "code"],
+        "additionalProperties": false
+      },
+      "RuntimeUnavailableError": {
+        "type": "object",
+        "properties": {
+          "schema_version": { "$ref": "../generated/control/Operation.schema.json#/properties/schema_version" },
+          "code": { "type": "string", "enum": ["UNAVAILABLE"] }
+        },
+        "required": ["schema_version", "code"],
+        "additionalProperties": false
+      }
+    }
+  }
+}
