@@ -288,7 +288,7 @@ def qualify(*, candidate=None, output=None):
         adapter.listeners()
         stack.wait(adapter.targets_healthy, seconds=20)
         inventory = adapter.inventory()
-        campaign = m1_isolation_case.Campaign(adapter)
+        campaign = m1_isolation_case.Campaign(adapter, stack.packages)
         denied = campaign.run()
         adapter.database_denial()
         for key, role, port in (("metadata", "s3-client", 18080), ("broker_admin", "broker", 9644)):

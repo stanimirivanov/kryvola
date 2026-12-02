@@ -549,7 +549,7 @@ def target_health(adapter, metadata_container):
         raise ValueError("M1_DATABASE_HEALTH")
 
 
-def campaign_run(adapter, policies, *, output=None):
+def campaign_run(adapter, policies, packages, *, output=None):
     addresses = {
         role: json.loads(
             m1_cluster.kubectl(
@@ -596,7 +596,7 @@ def campaign_run(adapter, policies, *, output=None):
         adapter.apply([*policies, allow])
         for _, host, port in targets:
             adapter.wait(lambda host=host, port=port: healthy_network(adapter, host, port, False))
-        campaign = m1_isolation_case.Campaign(adapter)
+        campaign = m1_isolation_case.Campaign(adapter, packages)
         adapter.tokens = campaign.tokens
         denied = campaign.run()
         inventory = json.loads(
@@ -650,8 +650,9 @@ def qualify(*, candidate=None, output=None):
     m1_cluster.local_only()
     locked = m1_assets.load()
     local = m1_candidate.load(candidate) if candidate is not None else None
+    packages = m1_assets.OUTPUT if candidate is None else candidate
     images_context = (
-        m1_images.package_images(locked["services"], candidate, local.image)
+        m1_images.package_images(locked["services"], packages, local.image)
         if local is not None
         else m1_images.prepare(locked)
     )
@@ -664,7 +665,7 @@ def qualify(*, candidate=None, output=None):
             with m1_live_infra.live_cluster() as node:
                 adapter = Cluster(node, images, Path(directory), local=local)
                 policies = adapter.prepare()
-                report = campaign_run(adapter, policies, output=output)
+                report = campaign_run(adapter, policies, packages, output=output)
         finally:
             if adapter:
                 for tag in adapter.tags:

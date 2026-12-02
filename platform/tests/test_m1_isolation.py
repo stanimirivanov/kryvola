@@ -51,6 +51,28 @@ class IsolationEvidenceTests(unittest.TestCase):
 
 
 class CampaignScopeTests(unittest.TestCase):
+    def test_isolation_fixture_comes_from_the_selected_package_root(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from zipfile import ZipFile
+
+        from tools.m1_isolation_case import Campaign
+
+        with tempfile.TemporaryDirectory() as directory:
+            packages = Path(directory)
+            ml = packages / "ml"
+            ml.mkdir()
+            with ZipFile(ml / "installed.whl", "w") as archive:
+                archive.writestr("kryvola_ml/_wire/fixtures.json", '{"Operation":{"local":true}}')
+                archive.writestr(
+                    "kryvola_ml/_spec/fixtures/canonical-modular-v2.json",
+                    '{"objects":[{"value":{"local":true}}]}',
+                )
+            campaign = Campaign(SimpleNamespace(boot=lambda: "public-boot"), packages)
+            self.assertEqual(campaign.operation, {"local": True})
+            self.assertEqual(campaign.manifest, {"local": True})
+
     def test_registry_credential_preserves_workflow_epoch(self):
         from types import SimpleNamespace
 
