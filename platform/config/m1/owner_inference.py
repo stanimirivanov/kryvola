@@ -29,9 +29,10 @@ VALUES = ()
 
 class FinalizingClient(client_sdk.Client):
     def request(self, method, path, body, action, target):
-        # Finalization can commit before its reply is lost. Reconcile only this
-        # idempotent action, with a fresh exact credential on each SDK request.
-        attempts = 3 if action == "INPUT_UPLOAD_FINALIZE" else 1
+        # A manifest write or finalization can commit before its reply is lost.
+        # Fabric reconciles both against the same bytes and upload ID. Each
+        # attempt obtains a fresh credential for the exact target.
+        attempts = 3 if action in {"INPUT_UPLOAD_MANIFEST", "INPUT_UPLOAD_FINALIZE"} else 1
         for attempt in range(attempts):
             try:
                 return super().request(method, path, body, action, target)
