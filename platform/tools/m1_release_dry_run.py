@@ -160,9 +160,9 @@ def prepare(output):
             },
             "profile": "CPU_TFHE_LOCAL_DEVELOPMENT",
             "toolchains": {
-                "python": sys.version.split()[0],
-                "rustc": subprocess.check_output(
-                    ["rustc", "--version"], text=True, timeout=10
+                "platform_python": sys.version.split()[0],
+                "fabric_rustc": subprocess.check_output(
+                    ["rustc", "--version"], cwd=candidate.ROOT / "fabric", text=True, timeout=30
                 ).strip(),
                 "uv": subprocess.check_output(["uv", "--version"], text=True, timeout=10).strip(),
             },
