@@ -1,0 +1,91 @@
+name: M1 coordinated release dry run
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Prepare a manifest or select its exact digest
+        type: choice
+        options: [prepare, select]
+        required: true
+      prepare_run:
+        description: Successful prepare run ID for selection
+        type: string
+      manifest_sha256:
+        description: Exact coordinated.json SHA-256 for selection
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  admit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Require an owner dispatch on canonical main
+        working-directory: platform
+        run: python3 -m tools.m1_release_dry_run admit
+
+  prepare:
+    if: inputs.operation == 'prepare'
+    needs: admit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - run: rustup toolchain install 1.98.1 --profile minimal
+      - run: ./kryvola setup engines fabric ml platform
+      - run: ./kryvola candidate
+      - name: Clear compilation intermediates after packaging
+        run: |
+          rm -rf -- engines/target engines/crates/cpu-evaluator/target \
+            platform/build/m1-native-work fabric/target
+          docker builder prune --force
+      - name: Verify the installed stack and prepare a manifest
+        working-directory: platform
+        run: >-
+          uv run --locked --extra conformance python -m tools.m1_release_dry_run
+          prepare "$RUNNER_TEMP/coordinated-release"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: m1-coordinated-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/coordinated-release/coordinated.json
+          if-no-files-found: error
+          retention-days: 30
+
+  select:
+    if: inputs.operation == 'select'
+    needs: admit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify provenance and exact owner selection
+        working-directory: platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARE_RUN: ${{ inputs.prepare_run }}
+          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+        run: |
+          python3 -m tools.m1_release_dry_run select -- "$PREPARE_RUN" "$MANIFEST_SHA256" \
+            > "$RUNNER_TEMP/selection.json"
+          cat "$RUNNER_TEMP/selection.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: m1-selection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/selection.json
+          if-no-files-found: error
+          retention-days: 30
