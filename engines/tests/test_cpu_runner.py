@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import cpu_runner
 from tools.cpu_runner import EvaluationRequest, Failure, Limits, RunnerError, run_evaluation
 
 DIGEST = "a" * 64
@@ -38,6 +39,25 @@ class RunnerTests(unittest.TestCase):
     def test_supervisor_parses_on_ubuntu_24_04_system_python(self):
         supervisor = Path(__file__).resolve().parents[1] / "tools" / "cpu_runner.py"
         ast.parse(supervisor.read_text(encoding="utf-8"), feature_version=(3, 12))
+
+    def test_supervisor_stages_in_request_directory_when_default_temp_is_unavailable(self):
+        self.worker.write_text(
+            f"#!{sys.executable}\nimport sys\nopen(sys.argv[4], 'wb').write(b'result')\n"
+        )
+        self.worker.chmod(0o700)
+        output = self.scratch / "output"
+        args = [
+            "cpu_runner",
+            *map(str, (self.worker, self.key, self.input, output)),
+            *([DIGEST] * 3),
+        ]
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(tempfile, "tempdir", str(self.root / "unavailable-temp")),
+        ):
+            cpu_runner._main()
+        self.assertEqual(list(self.scratch.iterdir()), [output])
+        self.assertEqual(output.read_bytes(), b"result")
 
     def test_minimal_environment_no_core_and_bounded_output(self):
         with patch.dict(os.environ, {"PRIVATE_MARKER": "test-only"}):

@@ -198,10 +198,13 @@ def run_evaluation(
 def _main() -> None:
     """Local worker supervisor entry point. Arguments carry paths and digests only."""
     worker, key, source, output, key_digest, input_digest, program = sys.argv[1:]
+    destination = Path(output)
     result = run_evaluation(
-        Path(worker), EvaluationRequest(Path(key), Path(source), key_digest, input_digest, program)
+        Path(worker),
+        EvaluationRequest(Path(key), Path(source), key_digest, input_digest, program),
+        scratch_root=destination.parent,
     )
-    with Path(output).open("xb") as stream:
+    with destination.open("xb") as stream:
         stream.write(result)
 
 
