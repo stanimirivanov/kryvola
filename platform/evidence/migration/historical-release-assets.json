@@ -1,0 +1,1502 @@
+[
+  {
+    "asset": "contracts.tar",
+    "bytes": 1976320,
+    "github_digest_verified": true,
+    "id": 694591019,
+    "repo": "stanimirivanov/kryvola-spec",
+    "sha256": "baab54a091782d588785c9f5ce905f3e962f2e8b5220e73a75b7a877eba6a19a",
+    "tag": "experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55",
+    "url": "https://github.com/stanimirivanov/kryvola-spec/releases/download/experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55/contracts.tar"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 372,
+    "github_digest_verified": true,
+    "id": 694591025,
+    "repo": "stanimirivanov/kryvola-spec",
+    "sha256": "97a1a50e78a8180d7bf25e8b0674393cfc34a7f8041ef5a13860fed8ca4ec868",
+    "tag": "experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55",
+    "url": "https://github.com/stanimirivanov/kryvola-spec/releases/download/experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10971,
+    "github_digest_verified": true,
+    "id": 694591024,
+    "repo": "stanimirivanov/kryvola-spec",
+    "sha256": "74eb3bc0b9d00ddb7e1a603bb3fd7000eb1c893e2193363bd6737e90b9a8e98f",
+    "tag": "experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55",
+    "url": "https://github.com/stanimirivanov/kryvola-spec/releases/download/experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1795,
+    "github_digest_verified": true,
+    "id": 694591023,
+    "repo": "stanimirivanov/kryvola-spec",
+    "sha256": "ae4d18c731ef4a7d0333b89cb004bd57df9c5e5d92bf2245d349f8ddbbd09dcb",
+    "tag": "experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55",
+    "url": "https://github.com/stanimirivanov/kryvola-spec/releases/download/experimental-12f20a9324d2e8069c16a2ab41f10999e14d2d55/provenance.json"
+  },
+  {
+    "asset": "Cargo.lock",
+    "bytes": 54925,
+    "github_digest_verified": true,
+    "id": 742874611,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "b82b4de18eb29fadb2a13d2dd1b2c87f9dcb3c770c9a36ff7083794b96c3f3cc",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/Cargo.lock"
+  },
+  {
+    "asset": "CPU-Engine.Dockerfile",
+    "bytes": 436,
+    "github_digest_verified": true,
+    "id": 742874617,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "8699b3ee0bf5af59237b4b8316e35557b8a3a86e29691f9dcef6d902194bcfe7",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/CPU-Engine.Dockerfile"
+  },
+  {
+    "asset": "cpu-runtime.tar",
+    "bytes": 26388480,
+    "github_digest_verified": true,
+    "id": 742874618,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "028f3393be9f1103aad07ca4aaa0a7b3032874210106a9291d485bce9a16f35e",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/cpu-runtime.tar"
+  },
+  {
+    "asset": "evaluator.lock",
+    "bytes": 41248,
+    "github_digest_verified": true,
+    "id": 742874619,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "7ec3e509b2ac22645e049e912f186f787737d4e565d0863e146efaf76bf43fa1",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/evaluator.lock"
+  },
+  {
+    "asset": "image-subject.json",
+    "bytes": 217,
+    "github_digest_verified": true,
+    "id": 742874668,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "e4e8fcc4897ff03ea829edad94cd69db765e007c2f4fe75cd1c14053787a8f80",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/image-subject.json"
+  },
+  {
+    "asset": "image.json",
+    "bytes": 266,
+    "github_digest_verified": true,
+    "id": 742874669,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "dfb06e4b3607790c56eadff839b4099bdb0f5314a9cd8ae0ef3904179ac255da",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/image.json"
+  },
+  {
+    "asset": "kryvola_owner-0.1.0.dev2-cp314-cp314-manylinux_2_34_x86_64.whl",
+    "bytes": 1816963,
+    "github_digest_verified": true,
+    "id": 742874666,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "38c51cf75b1ae99b5a2fa116c8c5215b115737dd33f227dbff63c08f5aace036",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/kryvola_owner-0.1.0.dev2-cp314-cp314-manylinux_2_34_x86_64.whl"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 1847,
+    "github_digest_verified": true,
+    "id": 742874667,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "1b1d661cadb74bd503f866cf6a081dc82c5afc327dbe0663c80bb2217ce63b42",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10699,
+    "github_digest_verified": true,
+    "id": 742874717,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "58533737a82b38238b3f081fa79bc02d638b18b87afc0aad4084cb316e8914b6",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/manifest.sigstore.json"
+  },
+  {
+    "asset": "Native-Build.Dockerfile",
+    "bytes": 832,
+    "github_digest_verified": true,
+    "id": 742874613,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "c87e7ccdc65519db3a73e0651102ccfa53faa01a2330c531c87e6eb833078888",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/Native-Build.Dockerfile"
+  },
+  {
+    "asset": "owner-approval.json",
+    "bytes": 485,
+    "github_digest_verified": true,
+    "id": 742874714,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "19f5adcc052a0f3f381319e76cde0d19afcaf37c4fa904b99c251af20f130769",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/owner-approval.json"
+  },
+  {
+    "asset": "owner.lock",
+    "bytes": 43474,
+    "github_digest_verified": true,
+    "id": 742874720,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "341a0e9fed5f9ae3321828f6609c68729ea8fbb5575d84f8766485a68633b84a",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/owner.lock"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 2393,
+    "github_digest_verified": true,
+    "id": 742874725,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "4a81c709a9f50b3a11374943c119d6585391b17a0373f2d8ec81b3cf31f4ac4b",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/provenance.json"
+  },
+  {
+    "asset": "rust-toolchain.toml",
+    "bytes": 86,
+    "github_digest_verified": true,
+    "id": 742874740,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "c910997cb152c6dc8ed13b1fdf9fa28a4ed30d6776123e27dd6170e5c66067a0",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/rust-toolchain.toml"
+  },
+  {
+    "asset": "sbom.json",
+    "bytes": 519362,
+    "github_digest_verified": true,
+    "id": 742874741,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "5d3bce2dd22f0eb38c6fc49608dd624377e0ed73adbd0c28da3c12722a97b414",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/sbom.json"
+  },
+  {
+    "asset": "spec.lock.json",
+    "bytes": 437,
+    "github_digest_verified": true,
+    "id": 742874743,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "7c55e9bd3d1565e9de8c5c4c6d03fd1f0908704786c6195579b18aa38d449ea7",
+    "tag": "m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/m1-e9b0d104c22dc944e7c3e03b8afb0f2ca41e670c/spec.lock.json"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 376,
+    "github_digest_verified": true,
+    "id": 689186488,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "6fed8a78521340847fb852731a18b03359d4bb1aa7b408511a91495fdf52945c",
+    "tag": "experimental-f8023959081fa6a1e8169b41ef427630a5da72f3",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/experimental-f8023959081fa6a1e8169b41ef427630a5da72f3/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10816,
+    "github_digest_verified": true,
+    "id": 689186486,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "16d91d75fcd0fd29efebed4d2d6649ece80997908c99176158646336566f8408",
+    "tag": "experimental-f8023959081fa6a1e8169b41ef427630a5da72f3",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/experimental-f8023959081fa6a1e8169b41ef427630a5da72f3/manifest.sigstore.json"
+  },
+  {
+    "asset": "package.tar",
+    "bytes": 13076480,
+    "github_digest_verified": true,
+    "id": 689186484,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "f4c524cb03e9ab8a14642bf607b9e8216c516e4922a93765bbaecd097462d704",
+    "tag": "experimental-f8023959081fa6a1e8169b41ef427630a5da72f3",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/experimental-f8023959081fa6a1e8169b41ef427630a5da72f3/package.tar"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 924,
+    "github_digest_verified": true,
+    "id": 689186483,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "f664215f509d2811b11f08fe73357aa00aaf5fb3a4ea2107cae00b855846fa1c",
+    "tag": "experimental-f8023959081fa6a1e8169b41ef427630a5da72f3",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/experimental-f8023959081fa6a1e8169b41ef427630a5da72f3/provenance.json"
+  },
+  {
+    "asset": "sbom.json",
+    "bytes": 297168,
+    "github_digest_verified": true,
+    "id": 689186489,
+    "repo": "stanimirivanov/kryvola-engines",
+    "sha256": "26277ad6505f9dec7982cf099c4133ef95f8f895c6fed38d38d0b189914e1e18",
+    "tag": "experimental-f8023959081fa6a1e8169b41ef427630a5da72f3",
+    "url": "https://github.com/stanimirivanov/kryvola-engines/releases/download/experimental-f8023959081fa6a1e8169b41ef427630a5da72f3/sbom.json"
+  },
+  {
+    "asset": "Cargo.lock",
+    "bytes": 89375,
+    "github_digest_verified": true,
+    "id": 764325497,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "90289b05bf0e16ffcf906ac4be530bfa0574645b870280060f5c9be0b9bff88f",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/Cargo.lock"
+  },
+  {
+    "asset": "inventory.json",
+    "bytes": 780,
+    "github_digest_verified": true,
+    "id": 764325504,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9f8c373096617e922403819a28260595dddbf25041ca312cd01b8528bce505c9",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/inventory.json"
+  },
+  {
+    "asset": "kryvola_fabric_ray-0.1.0.dev0+g5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl",
+    "bytes": 20327,
+    "github_digest_verified": true,
+    "id": 764325493,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8b4c01b598e58284677a46149b22a2e89b8b6cfb67431fc62c35086400749a50",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/kryvola_fabric_ray-0.1.0.dev0%2Bg5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl"
+  },
+  {
+    "asset": "kryvola_fabric_workflow-0.1.0.dev0+g5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl",
+    "bytes": 30729,
+    "github_digest_verified": true,
+    "id": 764325498,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "50e1c56d52af7891dc5fdf2bffe3b3b362646500fc9eed2e40c47c37ee376fe5",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/kryvola_fabric_workflow-0.1.0.dev0%2Bg5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 2096,
+    "github_digest_verified": true,
+    "id": 764325491,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a90f875211379bbce840520a905f11db7e0d28f3361ad946ebed6b7b8c7c7a5",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10616,
+    "github_digest_verified": true,
+    "id": 764325532,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "40e9fa59d43660c167db0eb1d6fd7a89b847c54ba9bb546e6d4c75f005106baa",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/manifest.sigstore.json"
+  },
+  {
+    "asset": "native-runtime.json",
+    "bytes": 950,
+    "github_digest_verified": true,
+    "id": 764325536,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0aa2b7f31baf81118169aad4c63acf3ae52df45610f6a99f5d99bd017b3a0c05",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/native-runtime.json"
+  },
+  {
+    "asset": "owner-5b68fcc7457654d58febb41b3100f41753be5751.tar",
+    "bytes": 7536640,
+    "github_digest_verified": true,
+    "id": 764325537,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8c7a4e0e0224ec54e0c028f2eabed6108cf9e16df868f1ce881c527ebeb01114",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/owner-5b68fcc7457654d58febb41b3100f41753be5751.tar"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 2617,
+    "github_digest_verified": true,
+    "id": 764325547,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "f000a4f6c0f43acdcab68d78f0518cd8d30109130fed8e0e7c8085e0ee4967c0",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/provenance.json"
+  },
+  {
+    "asset": "ray.Dockerfile",
+    "bytes": 539,
+    "github_digest_verified": true,
+    "id": 764325549,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "489b15c3ef546c42d0979b1b5ffa8cd08a48a9bd7dae022f70ade40b8fe4aa13",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/ray.Dockerfile"
+  },
+  {
+    "asset": "ray.lock",
+    "bytes": 17392,
+    "github_digest_verified": true,
+    "id": 764325554,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "fdf9fd9a1f6fc5ec447d73f3539eb690a4fcbb821ce8c8d839e7b855761def8d",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/ray.lock"
+  },
+  {
+    "asset": "runtime-5b68fcc7457654d58febb41b3100f41753be5751.tar",
+    "bytes": 39045120,
+    "github_digest_verified": true,
+    "id": 764325582,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "80e8ff7fdb783ff3a101e3311c908b61caa5e16ad95d6e819bfdc4d2465782ba",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/runtime-5b68fcc7457654d58febb41b3100f41753be5751.tar"
+  },
+  {
+    "asset": "rust-toolchain.toml",
+    "bytes": 86,
+    "github_digest_verified": true,
+    "id": 764325590,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c910997cb152c6dc8ed13b1fdf9fa28a4ed30d6776123e27dd6170e5c66067a0",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/rust-toolchain.toml"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 921060,
+    "github_digest_verified": true,
+    "id": 764325591,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9ce488254b5da3a881d5fb4698a140c2ff932d5c9093277e1cc8901a611891d3",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/sbom.spdx.json"
+  },
+  {
+    "asset": "spec.lock.json",
+    "bytes": 437,
+    "github_digest_verified": true,
+    "id": 764325600,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4a49456633738d1d5d12b4696c9691b03231e5139196b013a7785047a5a95026",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/spec.lock.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 764325608,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/uv.lock"
+  },
+  {
+    "asset": "workflow.lock",
+    "bytes": 14225,
+    "github_digest_verified": true,
+    "id": 764325621,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0567f0d0be1cf164b29caecffc3544ffef70690c84ed12e8098ff018888a962b",
+    "tag": "m1-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-5b68fcc7457654d58febb41b3100f41753be5751/workflow.lock"
+  },
+  {
+    "asset": "kryvola_fabric-0.1.0.dev0+g5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl",
+    "bytes": 41816,
+    "github_digest_verified": true,
+    "id": 764325261,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "88631b71d90d6d62971b4f058968249ce8e31c3d7c16cfb162fe22a1a077c86c",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/kryvola_fabric-0.1.0.dev0%2Bg5b68fcc7457654d58febb41b3100f41753be5751-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 764325259,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 722,
+    "github_digest_verified": true,
+    "id": 764325251,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8c6e3c243de081f6e925fbe401624b773a93fa8b41e09e81c8dfde7c391b412d",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10761,
+    "github_digest_verified": true,
+    "id": 764325258,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "5ff8703c23d0a64fd2d232e5633af0209c69df8c7e0a37e8dd9fff2114c722a5",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1109,
+    "github_digest_verified": true,
+    "id": 764325254,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "30e3d643e10fde3b6d837703c3f260abc80935f49cd8b35b70ff323822e918bd",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1352,
+    "github_digest_verified": true,
+    "id": 764325301,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0e1f63fb49335ecbefd3fb8027621c98ec8bb5efa40ad46f073565f78e8b5842",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 764325316,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "experimental-5b68fcc7457654d58febb41b3100f41753be5751",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-5b68fcc7457654d58febb41b3100f41753be5751/uv.lock"
+  },
+  {
+    "asset": "Cargo.lock",
+    "bytes": 89375,
+    "github_digest_verified": true,
+    "id": 744558704,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "90289b05bf0e16ffcf906ac4be530bfa0574645b870280060f5c9be0b9bff88f",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/Cargo.lock"
+  },
+  {
+    "asset": "inventory.json",
+    "bytes": 780,
+    "github_digest_verified": true,
+    "id": 744558705,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9f8c373096617e922403819a28260595dddbf25041ca312cd01b8528bce505c9",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/inventory.json"
+  },
+  {
+    "asset": "kryvola_fabric_ray-0.1.0.dev0+g9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl",
+    "bytes": 20326,
+    "github_digest_verified": true,
+    "id": 744558710,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "770019a398d69f60656245c68204f27604e3897d3d5a65466b698fab3663f2e4",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/kryvola_fabric_ray-0.1.0.dev0%2Bg9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl"
+  },
+  {
+    "asset": "kryvola_fabric_workflow-0.1.0.dev0+g9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl",
+    "bytes": 30729,
+    "github_digest_verified": true,
+    "id": 744558703,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "a410385ccd563483d3f7597da61029f5622016d7d866b3129406006b08d15a8c",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/kryvola_fabric_workflow-0.1.0.dev0%2Bg9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 2096,
+    "github_digest_verified": true,
+    "id": 744558707,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "989df35edc80991b3a37feb28831949478f0099bfdfca49693f0795b363567af",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10886,
+    "github_digest_verified": true,
+    "id": 744558733,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "1266891de96bc0686cfd80e90419a3503f8443dac589a372c57c2b808886a957",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/manifest.sigstore.json"
+  },
+  {
+    "asset": "native-runtime.json",
+    "bytes": 950,
+    "github_digest_verified": true,
+    "id": 744558732,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0aa2b7f31baf81118169aad4c63acf3ae52df45610f6a99f5d99bd017b3a0c05",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/native-runtime.json"
+  },
+  {
+    "asset": "owner-9f16af43cda3a2b6fe6b65357c89200a926cc1b9.tar",
+    "bytes": 7536640,
+    "github_digest_verified": true,
+    "id": 744558740,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8c7a4e0e0224ec54e0c028f2eabed6108cf9e16df868f1ce881c527ebeb01114",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/owner-9f16af43cda3a2b6fe6b65357c89200a926cc1b9.tar"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 2617,
+    "github_digest_verified": true,
+    "id": 744558746,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9601f72110cb20179121b57ac011278c1f8d6a05f19cc1c7e5cde4e6e16f2a72",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/provenance.json"
+  },
+  {
+    "asset": "ray.Dockerfile",
+    "bytes": 539,
+    "github_digest_verified": true,
+    "id": 744558747,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "489b15c3ef546c42d0979b1b5ffa8cd08a48a9bd7dae022f70ade40b8fe4aa13",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/ray.Dockerfile"
+  },
+  {
+    "asset": "ray.lock",
+    "bytes": 17392,
+    "github_digest_verified": true,
+    "id": 744558788,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "fdf9fd9a1f6fc5ec447d73f3539eb690a4fcbb821ce8c8d839e7b855761def8d",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/ray.lock"
+  },
+  {
+    "asset": "runtime-9f16af43cda3a2b6fe6b65357c89200a926cc1b9.tar",
+    "bytes": 39034880,
+    "github_digest_verified": true,
+    "id": 744558794,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "08ddd2f932f0e61d7cb5eafd7aa47014b86d1e8addd4668a88c581f96d04111a",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/runtime-9f16af43cda3a2b6fe6b65357c89200a926cc1b9.tar"
+  },
+  {
+    "asset": "rust-toolchain.toml",
+    "bytes": 86,
+    "github_digest_verified": true,
+    "id": 744558827,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c910997cb152c6dc8ed13b1fdf9fa28a4ed30d6776123e27dd6170e5c66067a0",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/rust-toolchain.toml"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 921060,
+    "github_digest_verified": true,
+    "id": 744558837,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "96117e00c813413e64adbdcf21e8c0a31bedd39cfc0818f43b89f14ea9a14768",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/sbom.spdx.json"
+  },
+  {
+    "asset": "spec.lock.json",
+    "bytes": 437,
+    "github_digest_verified": true,
+    "id": 744558842,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4a49456633738d1d5d12b4696c9691b03231e5139196b013a7785047a5a95026",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/spec.lock.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 744558849,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/uv.lock"
+  },
+  {
+    "asset": "workflow.lock",
+    "bytes": 14225,
+    "github_digest_verified": true,
+    "id": 744558873,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0567f0d0be1cf164b29caecffc3544ffef70690c84ed12e8098ff018888a962b",
+    "tag": "m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/workflow.lock"
+  },
+  {
+    "asset": "Cargo.lock",
+    "bytes": 89375,
+    "github_digest_verified": true,
+    "id": 744151849,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "90289b05bf0e16ffcf906ac4be530bfa0574645b870280060f5c9be0b9bff88f",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/Cargo.lock"
+  },
+  {
+    "asset": "inventory.json",
+    "bytes": 780,
+    "github_digest_verified": true,
+    "id": 744151851,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9f8c373096617e922403819a28260595dddbf25041ca312cd01b8528bce505c9",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/inventory.json"
+  },
+  {
+    "asset": "kryvola_fabric_ray-0.1.0.dev0+g32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl",
+    "bytes": 20326,
+    "github_digest_verified": true,
+    "id": 744151848,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "56f093a43b3dcb7333f191d5b75e505f39b434b8a506ce4616f4335b1432c020",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/kryvola_fabric_ray-0.1.0.dev0%2Bg32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl"
+  },
+  {
+    "asset": "kryvola_fabric_workflow-0.1.0.dev0+g32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl",
+    "bytes": 30728,
+    "github_digest_verified": true,
+    "id": 744151854,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "bb96f100735c3c6f3ade4c945d51e37f17e610b919896823a4b632dec8d8751f",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/kryvola_fabric_workflow-0.1.0.dev0%2Bg32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 2096,
+    "github_digest_verified": true,
+    "id": 744151852,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c5316123f78844241a8a645474bede443b1ed6a176622e2707ae37d7c8ecbf02",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10851,
+    "github_digest_verified": true,
+    "id": 744151881,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "35317e9602ad1b2049577351ebb5bc4b5015f78a42c35166d219b16a452f9cc3",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/manifest.sigstore.json"
+  },
+  {
+    "asset": "native-runtime.json",
+    "bytes": 950,
+    "github_digest_verified": true,
+    "id": 744151883,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0aa2b7f31baf81118169aad4c63acf3ae52df45610f6a99f5d99bd017b3a0c05",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/native-runtime.json"
+  },
+  {
+    "asset": "owner-32d8528fd7a183b992643acb53e861fccc30bcb6.tar",
+    "bytes": 7536640,
+    "github_digest_verified": true,
+    "id": 744151884,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8c7a4e0e0224ec54e0c028f2eabed6108cf9e16df868f1ce881c527ebeb01114",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/owner-32d8528fd7a183b992643acb53e861fccc30bcb6.tar"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 2617,
+    "github_digest_verified": true,
+    "id": 744151885,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4d2feae66052a6626ccbb4ae536b2600cb861dfaefefaa8a623a4f0d0bb27f63",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/provenance.json"
+  },
+  {
+    "asset": "ray.Dockerfile",
+    "bytes": 539,
+    "github_digest_verified": true,
+    "id": 744151891,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "489b15c3ef546c42d0979b1b5ffa8cd08a48a9bd7dae022f70ade40b8fe4aa13",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/ray.Dockerfile"
+  },
+  {
+    "asset": "ray.lock",
+    "bytes": 17392,
+    "github_digest_verified": true,
+    "id": 744151909,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "fdf9fd9a1f6fc5ec447d73f3539eb690a4fcbb821ce8c8d839e7b855761def8d",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/ray.lock"
+  },
+  {
+    "asset": "runtime-32d8528fd7a183b992643acb53e861fccc30bcb6.tar",
+    "bytes": 39034880,
+    "github_digest_verified": true,
+    "id": 744151915,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "2fc6409289853dc61f8553878a2253c1333143a945970ac366de7148e5e639da",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/runtime-32d8528fd7a183b992643acb53e861fccc30bcb6.tar"
+  },
+  {
+    "asset": "rust-toolchain.toml",
+    "bytes": 86,
+    "github_digest_verified": true,
+    "id": 744151939,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c910997cb152c6dc8ed13b1fdf9fa28a4ed30d6776123e27dd6170e5c66067a0",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/rust-toolchain.toml"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 921060,
+    "github_digest_verified": true,
+    "id": 744151940,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "ee07f687210f85f9d990b96733a8cb6c1fa70a36309001b919ad91f1c8e8ea0b",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/sbom.spdx.json"
+  },
+  {
+    "asset": "spec.lock.json",
+    "bytes": 437,
+    "github_digest_verified": true,
+    "id": 744151948,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4a49456633738d1d5d12b4696c9691b03231e5139196b013a7785047a5a95026",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/spec.lock.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 744151951,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/uv.lock"
+  },
+  {
+    "asset": "workflow.lock",
+    "bytes": 14225,
+    "github_digest_verified": true,
+    "id": 744151962,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0567f0d0be1cf164b29caecffc3544ffef70690c84ed12e8098ff018888a962b",
+    "tag": "m1-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-32d8528fd7a183b992643acb53e861fccc30bcb6/workflow.lock"
+  },
+  {
+    "asset": "kryvola_fabric-0.1.0.dev0+g9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl",
+    "bytes": 41814,
+    "github_digest_verified": true,
+    "id": 744558439,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "f20d49ae6c7261d29fbaab971ff85aa31a55b790e2093b27179db8325755e3fc",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/kryvola_fabric-0.1.0.dev0%2Bg9f16af43cda3a2b6fe6b65357c89200a926cc1b9-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 744558437,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 722,
+    "github_digest_verified": true,
+    "id": 744558434,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9514e67d65dd42e02f622edbe98c44571f83a53e24878796cef47146a31fce5a",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10855,
+    "github_digest_verified": true,
+    "id": 744558441,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "e54a6e4beddd24879062b0e95fe1b9c8e9390db5c153504ebb03c674ee05c0b8",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1109,
+    "github_digest_verified": true,
+    "id": 744558438,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "950b5cc3b272445854b620a87df7043386efdcc7399ed28dfc1ed6c0f488c809",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1352,
+    "github_digest_verified": true,
+    "id": 744558474,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4a3b1db0672140be7650c2288c8ec22c6e256a96af097a370837c5784a15b5c7",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 744558471,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-9f16af43cda3a2b6fe6b65357c89200a926cc1b9/uv.lock"
+  },
+  {
+    "asset": "kryvola_fabric-0.1.0.dev0+g32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl",
+    "bytes": 41817,
+    "github_digest_verified": true,
+    "id": 744151661,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "650f49b3865b45c09c5a7eccbaf35d2de668c9264a0fc83424ee56a2deb9e3b4",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/kryvola_fabric-0.1.0.dev0%2Bg32d8528fd7a183b992643acb53e861fccc30bcb6-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 744151644,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 722,
+    "github_digest_verified": true,
+    "id": 744151647,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "a6d593f84db485020ffe9d61ef01fbcf1c4568c55f2671d75545b661c4c2c3a3",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10933,
+    "github_digest_verified": true,
+    "id": 744151649,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "22095afcd904b6b52d28af7d8f59ddfc75e54e4f58abe7310846cf5ad65ed3c6",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1109,
+    "github_digest_verified": true,
+    "id": 744151645,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "b30d904091432f1a08ac74a5dcdaf4bcda98c5bb8ce4b6f8c3f7f713917eceb2",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1352,
+    "github_digest_verified": true,
+    "id": 744151678,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "3fa37e5cef53097535db0fff029a8729511426fbea2585907f7e35d0fce6099c",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 744151679,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "experimental-32d8528fd7a183b992643acb53e861fccc30bcb6",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-32d8528fd7a183b992643acb53e861fccc30bcb6/uv.lock"
+  },
+  {
+    "asset": "Cargo.lock",
+    "bytes": 89375,
+    "github_digest_verified": true,
+    "id": 739202886,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "90289b05bf0e16ffcf906ac4be530bfa0574645b870280060f5c9be0b9bff88f",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/Cargo.lock"
+  },
+  {
+    "asset": "inventory.json",
+    "bytes": 780,
+    "github_digest_verified": true,
+    "id": 739202893,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9f8c373096617e922403819a28260595dddbf25041ca312cd01b8528bce505c9",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/inventory.json"
+  },
+  {
+    "asset": "kryvola_fabric_ray-0.1.0.dev0+g58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl",
+    "bytes": 20300,
+    "github_digest_verified": true,
+    "id": 739202890,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "f602aa44bcbf5ed18f770f18650cc268a34f18cb894799b6aaef9edeaa549385",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/kryvola_fabric_ray-0.1.0.dev0%2Bg58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl"
+  },
+  {
+    "asset": "kryvola_fabric_workflow-0.1.0.dev0+g58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl",
+    "bytes": 30704,
+    "github_digest_verified": true,
+    "id": 739202880,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "1e1948fde284dec75e073b749a8afe6db1df654ff1ad14a9e22c386d7db91b5d",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/kryvola_fabric_workflow-0.1.0.dev0%2Bg58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 2096,
+    "github_digest_verified": true,
+    "id": 739202882,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4d56e9ede07db7c8fea989cb703a6fbea3904ce81aba0c914f6ac17c61e30f65",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10757,
+    "github_digest_verified": true,
+    "id": 739202913,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "34567da019bdd02e18511a3158a0bb9bbd54b318fae602e1613f79fe6fa83fa4",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/manifest.sigstore.json"
+  },
+  {
+    "asset": "native-runtime.json",
+    "bytes": 950,
+    "github_digest_verified": true,
+    "id": 739202917,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0aa2b7f31baf81118169aad4c63acf3ae52df45610f6a99f5d99bd017b3a0c05",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/native-runtime.json"
+  },
+  {
+    "asset": "owner-58fe2aa251c7b298f39c807b9d8151a073d2e5d4.tar",
+    "bytes": 7536640,
+    "github_digest_verified": true,
+    "id": 739202920,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "8c7a4e0e0224ec54e0c028f2eabed6108cf9e16df868f1ce881c527ebeb01114",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/owner-58fe2aa251c7b298f39c807b9d8151a073d2e5d4.tar"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 2617,
+    "github_digest_verified": true,
+    "id": 739202928,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "448b842dd60a61d1eff86e2291c602ef4cb2fecb5a234adb8ab324d54d396cbe",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/provenance.json"
+  },
+  {
+    "asset": "ray.Dockerfile",
+    "bytes": 539,
+    "github_digest_verified": true,
+    "id": 739202947,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "489b15c3ef546c42d0979b1b5ffa8cd08a48a9bd7dae022f70ade40b8fe4aa13",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/ray.Dockerfile"
+  },
+  {
+    "asset": "ray.lock",
+    "bytes": 17392,
+    "github_digest_verified": true,
+    "id": 739202942,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "fdf9fd9a1f6fc5ec447d73f3539eb690a4fcbb821ce8c8d839e7b855761def8d",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/ray.lock"
+  },
+  {
+    "asset": "runtime-58fe2aa251c7b298f39c807b9d8151a073d2e5d4.tar",
+    "bytes": 39034880,
+    "github_digest_verified": true,
+    "id": 739202946,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c6ebe3efbd9cec46b02e02a6bd9d6a500fb375686678aaca062f5b3be9167bf8",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/runtime-58fe2aa251c7b298f39c807b9d8151a073d2e5d4.tar"
+  },
+  {
+    "asset": "rust-toolchain.toml",
+    "bytes": 86,
+    "github_digest_verified": true,
+    "id": 739202959,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c910997cb152c6dc8ed13b1fdf9fa28a4ed30d6776123e27dd6170e5c66067a0",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/rust-toolchain.toml"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 921060,
+    "github_digest_verified": true,
+    "id": 739202968,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "3a51c5e9db20d5cbaf3e2f87a86b7739b467ff6077d0ef633a227634bbfc125a",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/sbom.spdx.json"
+  },
+  {
+    "asset": "spec.lock.json",
+    "bytes": 437,
+    "github_digest_verified": true,
+    "id": 739202973,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "4a49456633738d1d5d12b4696c9691b03231e5139196b013a7785047a5a95026",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/spec.lock.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 739202977,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/uv.lock"
+  },
+  {
+    "asset": "workflow.lock",
+    "bytes": 14225,
+    "github_digest_verified": true,
+    "id": 739202985,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "0567f0d0be1cf164b29caecffc3544ffef70690c84ed12e8098ff018888a962b",
+    "tag": "m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/m1-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/workflow.lock"
+  },
+  {
+    "asset": "kryvola_fabric-0.1.0.dev0+g58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl",
+    "bytes": 41793,
+    "github_digest_verified": true,
+    "id": 739201780,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "fe4f338aa599a330bc52008420669ec7e8cb76e9727634f115f8f8f51f2195c4",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/kryvola_fabric-0.1.0.dev0%2Bg58fe2aa251c7b298f39c807b9d8151a073d2e5d4-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 739201792,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 722,
+    "github_digest_verified": true,
+    "id": 739201783,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "100fc2c92fbff79d48bfa6d08828996dd47b11e8024e9c7475fcc0d2469d0502",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10812,
+    "github_digest_verified": true,
+    "id": 739201778,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "839d2081c054797cd6ee570194d81c05f85705953582b584742d3e98ff9af927",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1109,
+    "github_digest_verified": true,
+    "id": 739201786,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "e5e64a04695e67bf64313df9acd58068d054bcb2c242b25d51b9488767f4eb95",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1352,
+    "github_digest_verified": true,
+    "id": 739201821,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "24b9289faf909c9900b02efe6251e9ac77f7f31eab8ea314c14bb38b9ca4532c",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37345,
+    "github_digest_verified": true,
+    "id": 739201824,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "9a9a24e874b494eeaf6185a9b8141cb808cf7e3d060637d8d9a6678dc5fb8d89",
+    "tag": "experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-58fe2aa251c7b298f39c807b9d8151a073d2e5d4/uv.lock"
+  },
+  {
+    "asset": "kryvola_fabric-0.1.0.dev0+gf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl",
+    "bytes": 21006,
+    "github_digest_verified": true,
+    "id": 689177631,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "1181a6557b18fbf55933451fff8d616a6b5cbe3c019f4e56e3a0523623b0f0ec",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/kryvola_fabric-0.1.0.dev0%2Bgf02281ffa78decb6acd032c102359bf758f92a3a-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 689177632,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 722,
+    "github_digest_verified": true,
+    "id": 689177633,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "c6f87e6764a4113d5d3c1aaf972255c9da27f47facbf7b3e6f69c7122b2cb9b1",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10851,
+    "github_digest_verified": true,
+    "id": 689177630,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "3c29ae6a762340bbb2534ad36e13cb39d48fd1c4794407bcf540c916491f2e67",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1109,
+    "github_digest_verified": true,
+    "id": 689177634,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "d80712504fc371a8d809655530a9a791fb9b4f07c98ff3945c71663bf3eac22f",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1352,
+    "github_digest_verified": true,
+    "id": 689177670,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "1f43a908d1e3a99704f19266a8c0cbeb53a44ee468a53f25e942d2a14a03cd57",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 37204,
+    "github_digest_verified": true,
+    "id": 689177667,
+    "repo": "stanimirivanov/kryvola-fabric",
+    "sha256": "1f1b940fbeef50ebe6d6a57feec3ad13e5a1d1648aa7b343d539469634808b81",
+    "tag": "experimental-f02281ffa78decb6acd032c102359bf758f92a3a",
+    "url": "https://github.com/stanimirivanov/kryvola-fabric/releases/download/experimental-f02281ffa78decb6acd032c102359bf758f92a3a/uv.lock"
+  },
+  {
+    "asset": "kryvola_ml-0.1.0.dev0+gc630ef173072d48836dace2f68ec50717ae15d30-py3-none-any.whl",
+    "bytes": 539587,
+    "github_digest_verified": true,
+    "id": 738951827,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "2073cb09c7c53e52e24ef0cf277b5f7b5fde9422782d525648ab54180b9a9330",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/kryvola_ml-0.1.0.dev0%2Bgc630ef173072d48836dace2f68ec50717ae15d30-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 738951826,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 711,
+    "github_digest_verified": true,
+    "id": 738951851,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "ca3d225044adfc9e413bd36cf1c346a4480c93c951a7abde6c664379bc42c2a2",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10543,
+    "github_digest_verified": true,
+    "id": 738951853,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "59fc2decb466c5e6b4dff2eda8beb2540cd426a727e04dfa9c8f17829992d98d",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1379,
+    "github_digest_verified": true,
+    "id": 738951830,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "eea52ac9f0868da83398f6f5bda5e451242bc77905ac34834b95c17e11bb4465",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1332,
+    "github_digest_verified": true,
+    "id": 738951825,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "9db1f7f21e0f88c15ce358c3c3c8639b4d15a17767c3292e9fda922cf9df6187",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 40160,
+    "github_digest_verified": true,
+    "id": 738951828,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "d6d9bba1d2e7f02eb642b10f914f9b6ddfe66a25b69053b0729d7f27ae4a6f95",
+    "tag": "experimental-c630ef173072d48836dace2f68ec50717ae15d30",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-c630ef173072d48836dace2f68ec50717ae15d30/uv.lock"
+  },
+  {
+    "asset": "kryvola_ml-0.1.0.dev0+g68f949516b450a77eb30229ac2d1f92e6e4ad740-py3-none-any.whl",
+    "bytes": 192401,
+    "github_digest_verified": true,
+    "id": 694570406,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "22211761d9894ccb5eb1bdfd4c6b75d3ff08ab005333230e578b1516de7a7930",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/kryvola_ml-0.1.0.dev0%2Bg68f949516b450a77eb30229ac2d1f92e6e4ad740-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 694570410,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 711,
+    "github_digest_verified": true,
+    "id": 694570429,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "492eec6dbb23c1f47d6615adca55e95eb92d0a753388317220991fd48daa7e0c",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10778,
+    "github_digest_verified": true,
+    "id": 694570428,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "73832ffec0bc806d51660a909b0aebfedd053f0c4836986dea2325f5ff9f6223",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1379,
+    "github_digest_verified": true,
+    "id": 694570411,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "6476bbfd1ecc81f0418f58db7c5ef8ddd6caf9026ee28f64ae29e2b5a89beb45",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1332,
+    "github_digest_verified": true,
+    "id": 694570407,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "9a09bcedc26ce772a480e5c510fd2bf36c7e6301c4716669c8ed722d00cdff0c",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 31968,
+    "github_digest_verified": true,
+    "id": 694570409,
+    "repo": "stanimirivanov/kryvola-ml",
+    "sha256": "7c342bfc2f1d1cbd4bc9cca9ebf95aef8a94bdbef4845f68310eb4b52c47dccc",
+    "tag": "experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740",
+    "url": "https://github.com/stanimirivanov/kryvola-ml/releases/download/experimental-68f949516b450a77eb30229ac2d1f92e6e4ad740/uv.lock"
+  },
+  {
+    "asset": "driver.tar",
+    "bytes": 1218560,
+    "github_digest_verified": true,
+    "id": 695623506,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "31f5af1cb4a5646a549cc4cf8cc8dc2cf2bb5bccf5b2ff19ea5b42b9e4dcf79e",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/driver.tar"
+  },
+  {
+    "asset": "kryvola_platform-0.1.0.dev0+gb9993e98ef534039f8f8bbdd5346aa6363a9d7ed-py3-none-any.whl",
+    "bytes": 78731,
+    "github_digest_verified": true,
+    "id": 695623504,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "8b95d9b1a295a87e07fed8c93a05871538aebd54f94086217fbfb4f5cb0c53a7",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/kryvola_platform-0.1.0.dev0%2Bgb9993e98ef534039f8f8bbdd5346aa6363a9d7ed-py3-none-any.whl"
+  },
+  {
+    "asset": "LICENSE",
+    "bytes": 11357,
+    "github_digest_verified": true,
+    "id": 695623511,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/LICENSE"
+  },
+  {
+    "asset": "manifest.json",
+    "bytes": 801,
+    "github_digest_verified": true,
+    "id": 695623549,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "1ca963d4d20fc452f3356e4a95687d42a23baac56e8f15950691928a90745065",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/manifest.json"
+  },
+  {
+    "asset": "manifest.sigstore.json",
+    "bytes": 10531,
+    "github_digest_verified": true,
+    "id": 695623550,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "ccdcb1b9c3b0c15e423a1ee6b35b1e1b2e5323efd538c38ae0377d2d5491b963",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/manifest.sigstore.json"
+  },
+  {
+    "asset": "provenance.json",
+    "bytes": 1275,
+    "github_digest_verified": true,
+    "id": 695623541,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "aec31d522dec21eb19af593a4813b28afb6c0b792d2f0d468d41d1a102fd9c23",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/provenance.json"
+  },
+  {
+    "asset": "sbom.spdx.json",
+    "bytes": 1362,
+    "github_digest_verified": true,
+    "id": 695623509,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "94ec84321595e331f1c10abaf37d32ad4cacbb6570e2ed0ae92a275e46230915",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/sbom.spdx.json"
+  },
+  {
+    "asset": "uv.lock",
+    "bytes": 38452,
+    "github_digest_verified": true,
+    "id": 695623508,
+    "repo": "stanimirivanov/kryvola-platform",
+    "sha256": "2bcde06be26d4bf11bd40313d0664a2d70eb76d26758c472f2ae1d20d1384791",
+    "tag": "experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed",
+    "url": "https://github.com/stanimirivanov/kryvola-platform/releases/download/experimental-b9993e98ef534039f8f8bbdd5346aa6363a9d7ed/uv.lock"
+  }
+]

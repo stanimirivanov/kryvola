@@ -1,0 +1,86 @@
+# Kryvola repository cutover
+
+Use the [canonical repository](https://github.com/stanimirivanov/kryvola) for
+development, issues and PRs. Verify with `./kryvola check` from that checkout.
+Track M2 work in [M02 - Evidence and measured scale](https://github.com/stanimirivanov/kryvola/milestone/3).
+The [accepted roadmap](../../spec/docs/kryvola-implementation-plan-v2.md) still
+defines the KRY identifiers, scope, dependencies and independent profile gates.
+
+| Roadmap items | Owning paths |
+|---|---|
+| KRY-025, proof statements and release requirements | [`spec/`](../../spec) |
+| KRY-026 and KRY-027, input validity and SP1 | [`engines/`](../../engines) |
+| KRY-028 and KRY-029, evidence scheduling and release enforcement | [`fabric/`](../../fabric) |
+| KRY-030 and KRY-031, optional zkVM and GPU qualification | [`engines/`](../../engines) |
+| KRY-032, optional bulk transport | [`fabric/`](../../fabric) |
+| KRY-033, independent CKKS compute profile | [`engines/`](../../engines) |
+| KRY-034, CKKS release and owner query policy | [`ml/`](../../ml) |
+| KRY-035, Ray resilience and capacity evidence | [`platform/`](../../platform) |
+
+The five source repositories had no open M2 issues at cutover. The open
+[Spec M1 closeout issue](https://github.com/stanimirivanov/kryvola-spec/issues/85)
+and its [documentation PR](https://github.com/stanimirivanov/kryvola-spec/pull/86)
+remain historical references in Spec. The language pilots retain their
+[own milestone](https://github.com/stanimirivanov/kryvola/milestone/2).
+
+## Qualified evidence
+
+- The [M1 qualification index](../../platform/evidence/migration/m1-qualification/qualification.json)
+  binds two installed inference requests, 16 recovery cases, 10 disclosure
+  cases and both isolation fixtures to the tested tree, candidate, component
+  manifests, OCI configuration and policy. The report directory contains the
+  five files identified by the index. [PR #25](https://github.com/stanimirivanov/kryvola/pull/25) · [Hosted run](https://github.com/stanimirivanov/kryvola/actions/runs/46782649688)
+- The [coordinated manifest](../../platform/evidence/migration/coordinated-release/coordinated.json)
+  and [selection receipt](../../platform/evidence/migration/coordinated-release/selection.json)
+  retain the exact installed inputs and owner-selected SHA-256
+  `5fac4fb7a8461c33dc669bee9fcce81c61eac805b61c8ac3fec2f4885ace66f8`.
+  The dry run transferred metadata only and denied distribution.
+  [Prepare run](https://github.com/stanimirivanov/kryvola/actions/runs/46797759440) · [Selection run](https://github.com/stanimirivanov/kryvola/actions/runs/46802451052)
+- The [original M1 record](../../platform/evidence/migration/historical-m1/record.json)
+  and [archive](../../platform/evidence/migration/historical-m1/qualification-reports.tar.gz)
+  retain all 34 original members at archive SHA-256
+  `936e00e2c79eb7a0637a9b07b0327bcbd46615106113b5ea0eabe8cd31ce25bf`.
+  Keep the original runs and subject hashes for historical replay.
+  [Spec closeout](https://github.com/stanimirivanov/kryvola-spec/blob/cc13315c9a012d501f11002be3cbb542642c706e/docs/m1-closeout.md)
+- The established M0 and M1 admission tools verified the original publisher
+  signatures and locked subject bytes. The [download inventory](../../platform/evidence/migration/historical-release-assets.json)
+  lists all 150 assets across 15 legacy releases whose public download bytes
+  matched their GitHub asset sizes and SHA-256 values before archival.
+  The [baseline](baseline.md#m1-evidence-and-published-inputs) retains the
+  original release pins. [M0 closeout](../../spec/docs/m0-closeout.md)
+
+Warm local gate samples, two runs per change class, had approximate medians of
+0.21 seconds for docs, 1.67 seconds for the SDK and 27.10 seconds for all core
+checks selected by a shared contract input. Docs and SDK selection omit SP1.
+The hosted qualification spent 25m 18s building the package set and completed
+in 1h 18m 43s including live suites. Those measurements have different cache
+and host conditions from the [legacy baseline](baseline.md#friction-measurements).
+The same-checkout gate uses zero intermediate Kryvola releases, downloads or
+hand-edited consumer pins. The additive contract check exercises a staged
+fixture. An end-to-end live sample of a new compatible public contract change
+and a controlled cold-setup comparison remain unmeasured.
+
+## Historical namespaces
+
+Original releases, links and issues remain in their GitHub namespaces.
+
+| Component | Original releases | Original issue tracking |
+|---|---|---|
+| Spec | [Releases](https://github.com/stanimirivanov/kryvola-spec/releases) | [Issues](https://github.com/stanimirivanov/kryvola-spec/issues) |
+| Engines | [Releases](https://github.com/stanimirivanov/kryvola-engines/releases) | [Issues](https://github.com/stanimirivanov/kryvola-engines/issues) |
+| Fabric | [Releases](https://github.com/stanimirivanov/kryvola-fabric/releases) | [Issues](https://github.com/stanimirivanov/kryvola-fabric/issues) |
+| ML | [Releases](https://github.com/stanimirivanov/kryvola-ml/releases) | [Issues](https://github.com/stanimirivanov/kryvola-ml/issues) |
+| Platform | [Releases](https://github.com/stanimirivanov/kryvola-platform/releases) | [Issues](https://github.com/stanimirivanov/kryvola-platform/issues) |
+
+## Rollback and scope
+
+Revert code in the canonical repository. For a stateful rollback, pause new
+admissions and preserve the registry, immutable artifacts and Temporal
+histories. Verify the target runtime can read the stored schema, replay its
+Temporal histories and interpret its crypto objects and exact release grants
+before it takes ownership. Preserve cancellation fences, result selection and
+disclosure state. Keep the affected queue idle if those checks fail.
+
+The accepted scope remains asynchronous local development with owner custody
+and confidentiality-only CPU TFHE. Production and every unqualified profile
+remain disabled. The coordinated workflow has read-only repository permissions.

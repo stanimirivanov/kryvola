@@ -1,7 +1,7 @@
 # Kryvola
 
-Kryvola is consolidating its private inference code into this repository.
-The [migration plan](docs/migration/plan.md) describes the cutover.
+This repository is the active checkout for Kryvola development.
+The [cutover record](docs/migration/cutover.md) maps the roadmap and legacy links.
 The [baseline](docs/migration/baseline.md) records the source revisions,
 qualification evidence, and issue order for the import.
 
@@ -31,6 +31,8 @@ committed tree using the existing package builders. `./kryvola dev infer` runs
 real owner-to-owner inference and cleans up the fixture. See
 [local candidates](docs/migration/candidates.md) and
 [M1 qualification](docs/migration/qualification.md).
+The [coordinated release dry run](docs/migration/release-dry-run.md) binds
+owner selection to the manifest of one installed candidate from `main`.
 
 The existing M1 acceptance covers asynchronous local development.
 Production remains disabled.
