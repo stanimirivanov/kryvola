@@ -277,8 +277,8 @@ class Local:
             self.remove(name)
 
 
-def qualify():
-    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6))
+def qualify(*, candidate=None, output=None):
+    stack = m1.Stack("kryvola-m1-" + secrets.token_hex(6), candidate=candidate)
     adapter = None
     try:
         stack.start()
@@ -288,7 +288,7 @@ def qualify():
         adapter.listeners()
         stack.wait(adapter.targets_healthy, seconds=20)
         inventory = adapter.inventory()
-        campaign = m1_isolation_case.Campaign(adapter)
+        campaign = m1_isolation_case.Campaign(adapter, stack.packages)
         denied = campaign.run()
         adapter.database_denial()
         for key, role, port in (("metadata", "s3-client", 18080), ("broker_admin", "broker", 9644)):
@@ -324,17 +324,21 @@ def qualify():
             "identities": ["spiffe://m1.test/worker"]
         }:
             raise ValueError("M1_LOCAL_IDENTITY_ESCALATION")
-        m1_isolation.record(
+        binding = stack.local.evidence() if stack.local else {}
+        recorded = m1_isolation.record(
             "local",
             report,
             [*adapter.sensitive, *campaign.tokens],
+            destination=output,
             identity="host-unix-uid",
             instrumenter="same-worker-uid-and-network-namespace",
             metadata_target="synthetic-data-network",
             node_hardening_qualified=False,
             inventoried_workers=["engine", "ray"],
+            **binding,
         )
         print("M1_LOCAL_AUTHENTICATED_WORKER_ISOLATION_PASSED")
+        return recorded
     finally:
         try:
             if adapter:

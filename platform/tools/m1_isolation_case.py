@@ -8,19 +8,15 @@ import secrets
 import time
 from zipfile import ZipFile
 
-if __package__:
-    from . import m1_assets
-else:
-    import m1_assets
-
 
 class Campaign:
-    def __init__(self, adapter):
+    def __init__(self, adapter, packages):
         self.adapter = adapter
         self.tokens = []
         adapter.tokens = self.tokens
         self.boot = adapter.boot()
-        with ZipFile(next((m1_assets.OUTPUT / "ml").glob("*.whl"))) as archive:
+        (wheel,) = (packages / "ml").glob("*.whl")
+        with ZipFile(wheel) as archive:
             self.operation = json.loads(archive.read("kryvola_ml/_wire/fixtures.json"))["Operation"]
             self.manifest = json.loads(
                 archive.read("kryvola_ml/_spec/fixtures/canonical-modular-v2.json")

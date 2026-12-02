@@ -30,31 +30,32 @@ class ReusableInferenceTests(unittest.TestCase):
         exec(compile(ast.Module(body=[node], type_ignores=[]), "owner-client", "exec"), namespace)
         return namespace["FinalizingClient"](), Unavailable
 
-    def test_lost_finalize_response_reconciles_the_same_committed_upload(self):
-        committed, attempts = {}, []
+    def test_lost_upload_response_reconciles_the_same_committed_write(self):
+        for method, step, action in (
+            ("PUT", "manifest", "INPUT_UPLOAD_MANIFEST"),
+            ("POST", "finalize", "INPUT_UPLOAD_FINALIZE"),
+        ):
+            with self.subTest(action=action):
+                request = (
+                    method,
+                    f"/v1/input-uploads/u/{step}",
+                    b"exact",
+                    action,
+                    {"upload_id": "u"},
+                )
+                transport = Mock()
+                client, unavailable = self.finalizing_client(transport)
+                transport.side_effect = [unavailable(), b"exact"]
+                with patch.object(time, "sleep"):
+                    self.assertEqual(client.request(*request), b"exact")
+                self.assertEqual(
+                    [attempt.args for attempt in transport.call_args_list], [request] * 2
+                )
 
-        def transport(*request):
-            attempts.append(request)
-            committed.setdefault(request[1], request[2])
-            if len(attempts) == 1:
-                raise unavailable()
-            return committed[request[1]]
-
-        client, unavailable = self.finalizing_client(transport)
-        request = (
-            "POST",
-            "/v1/input-uploads/u/finalize",
-            b"exact-manifest",
-            "INPUT_UPLOAD_FINALIZE",
-            {"upload_id": "u"},
-        )
-        with patch.object(time, "sleep"):
-            self.assertEqual(client.request(*request), b"exact-manifest")
-        self.assertEqual(len(committed), 1)
-        self.assertEqual(attempts, [request, request])
-
-    def test_finalize_retry_is_bounded_and_does_not_retry_denials_or_other_actions(self):
+    def test_upload_retry_is_bounded_and_does_not_retry_denials_or_other_actions(self):
         for action, unavailable_failure, expected in (
+            ("INPUT_UPLOAD_MANIFEST", True, 3),
+            ("INPUT_UPLOAD_MANIFEST", False, 1),
             ("INPUT_UPLOAD_FINALIZE", True, 3),
             ("INPUT_UPLOAD_FINALIZE", False, 1),
             ("APPROVED_OPERATION_ADMIT", True, 1),

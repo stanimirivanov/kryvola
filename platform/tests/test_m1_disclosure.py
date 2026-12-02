@@ -196,6 +196,36 @@ class DisclosureEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_trace(oracle, [("cancel-ack", "ACKNOWLEDGED")])
 
+    def test_local_oracle_requires_the_candidate_manifest_and_member_digest(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from tools import m1_candidate, m1_disclosure
+
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(m1_candidate, "ROOT", Path(temporary)),
+        ):
+            root = Path(temporary) / "spec/generated"
+            path = root / "state/v1/release.oracle.json"
+            path.parent.mkdir(parents=True)
+            value = {"format": "kryvola-state-oracle-v1", "model": "release"}
+            raw = json.dumps(value).encode()
+            path.write_bytes(raw)
+            manifest = json.dumps(
+                {"files": {"state/v1/release.oracle.json": hashlib.sha256(raw).hexdigest()}}
+            ).encode()
+            (root / "manifest.json").write_bytes(manifest)
+            local = SimpleNamespace(spec_manifest_sha256=hashlib.sha256(manifest).hexdigest())
+            self.assertEqual(m1_disclosure.oracle(local), value)
+            path.write_bytes(raw + b" ")
+            with self.assertRaisesRegex(ValueError, "M1_DISCLOSURE_EVIDENCE"):
+                m1_disclosure.oracle(local)
+
     def test_partial_or_stale_campaign_cannot_qualify(self):
         from tools.m1_disclosure import validate_report
 

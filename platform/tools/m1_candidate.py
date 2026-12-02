@@ -52,6 +52,7 @@ class LocalCandidate:
     components: dict[str, str]
     engine_config_sha256: str
     image: str
+    spec_manifest_sha256: str
 
     def evidence(self):
         return {
@@ -188,6 +189,7 @@ def load(folder):
         components=record["components"],
         engine_config_sha256=record["engine_config_sha256"],
         image=verified_image(record),
+        spec_manifest_sha256=record["inputs"]["spec/generated/manifest.json"],
     )
 
 

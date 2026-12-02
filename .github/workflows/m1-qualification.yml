@@ -1,0 +1,56 @@
+name: Monorepo M1 qualification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/m1-qualification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualify:
+    name: Live M1 qualification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.12.5"
+      - run: rustup toolchain install 1.98.1 --profile minimal
+      - run: ./kryvola setup engines fabric ml platform
+      - name: Provide inotify capacity on the disposable runner
+        run: |
+          sudo sysctl -w fs.inotify.max_user_instances=1024
+          sudo sysctl -w fs.inotify.max_user_watches=524288
+      - name: Build and verify the same-checkout package set
+        run: ./kryvola candidate
+      - name: Clear compilation intermediates after packaging
+        run: |
+          rm -rf -- engines/target engines/crates/cpu-evaluator/target \
+            platform/build/m1-native-work fabric/target
+          docker builder prune --force
+      - name: Verify the installed stack and retain complete reports
+        working-directory: platform
+        run: |
+          uv run --locked --extra conformance python -m tools.m1_qualify \
+            --output "$RUNNER_TEMP/m1-qualification" \
+            --suite cluster-isolation --suite local-isolation --suite inference \
+            --suite recovery --suite disclosure
+          test -s "$RUNNER_TEMP/m1-qualification/qualification.json"
+      # The candidate denies redistribution. Only its public reports cross this boundary.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1-qualification-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m1-qualification/*.json
+          if-no-files-found: warn
+          retention-days: 30

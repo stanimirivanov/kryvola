@@ -107,6 +107,7 @@ class InferenceEvidenceTests(unittest.TestCase):
             components={role: "c" * 64 for role in m1_candidate.FORMATS},
             engine_config_sha256="d" * 64,
             image="kryvola-m1-candidate:" + "a" * 40,
+            spec_manifest_sha256="e" * 64,
         )
         value = published | {
             "schema_version": "platform-m1-local-inference-v1",

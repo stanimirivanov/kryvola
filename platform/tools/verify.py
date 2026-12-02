@@ -27,6 +27,7 @@ def main() -> None:
     run(sys.executable, "tools/architecture.py")
     run(sys.executable, "tools/integration.py", "check")
     run(sys.executable, "tools/m1.py", "check")
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_m1_qualify.py")
     run(sys.executable, "tools/m1_preproduction.py", "check")
     run(sys.executable, "tools/workflow_assets.py", "check")
     run(sys.executable, "tools/release_conformance.py", "check")
