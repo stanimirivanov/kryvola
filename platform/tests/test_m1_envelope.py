@@ -143,3 +143,33 @@ class EnvelopeTests(unittest.TestCase):
         text = (m1.ROOT / ".github/workflows/integration.yml").read_text()
         self.assertIn("tools.m1_envelope measure build/m1-supported-envelope.json", text)
         self.assertIn("tools.m1_envelope check evidence/m1-supported-envelope.json", text)
+
+
+class HistoricalReplayTests(unittest.TestCase):
+    def test_changed_report_stops_before_execution_and_removes_fixture(self):
+        from unittest.mock import patch
+
+        from tools import replay_envelope as replay
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(replay, "ROOT", Path(folder)),
+            patch.object(replay.subprocess, "run") as run,
+        ):
+            report = replay.ROOT / replay.REPORT
+            report.parent.mkdir()
+            report.write_bytes(b"changed")
+
+            def fixture(command, **kwargs):
+                if command[2] == "add":
+                    snapshot = command[4] / replay.REPORT
+                    snapshot.parent.mkdir(parents=True)
+                    snapshot.write_bytes(b"original")
+
+            run.side_effect = fixture
+            with self.assertRaisesRegex(ValueError, "HISTORICAL_ENVELOPE_CHANGED"):
+                replay.replay()
+            self.assertEqual(
+                [call.args[0][:3] for call in run.call_args_list],
+                [["git", "worktree", "add"], ["git", "worktree", "remove"]],
+            )

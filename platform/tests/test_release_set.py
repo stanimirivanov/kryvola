@@ -45,6 +45,7 @@ class ReleaseTests(unittest.TestCase):
         report = json.loads(spec.joinpath("fixtures/profiles/measurement.json").read_bytes())
         self.inputs, trusted = {}, {}
         manifest_digest = digest(spec.joinpath("manifest.json").read_bytes())
+        self.release["bundle_manifest_sha256"] = manifest_digest
         for name, pin in self.release["components"].items():
             blob = self.root / name
             blob.write_bytes(encode({"fixture": name}))
