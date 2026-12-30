@@ -31,7 +31,6 @@ INPUTS = {
     "Cargo.lock": "Cargo.lock",
     "evaluator.lock": "crates/cpu-evaluator/Cargo.lock",
     "owner.lock": "crates/owner-crypto/Cargo.lock",
-    "spec.lock.json": "spec.lock.json",
     "CPU-Engine.Dockerfile": "containers/CPU-Engine.Dockerfile",
     "Native-Build.Dockerfile": "containers/Native-Build.Dockerfile",
     "rust-toolchain.toml": "rust-toolchain.toml",
@@ -84,9 +83,52 @@ def wheel(folder):
     return matches[0]
 
 
+def contract_files():
+    files = {}
+    for bundle in ("spec", "native"):
+        root = ROOT / "contracts" / bundle
+        for path in root.rglob("*"):
+            require(not path.is_symlink(), "PROJECTION_SYMLINK")
+            if path.is_dir() or "__pycache__" in path.relative_to(root).parts:
+                continue
+            files[path.relative_to(ROOT / "contracts").as_posix()] = review_successor.read(
+                path, 16 << 20
+            )
+    return files
+
+
+def projection(folder):
+    expected = json.loads(
+        subprocess.check_output(
+            [sys.executable, ROOT.parent / "tools/contracts.py", "--identity", "engines"],
+            timeout=30,
+        )
+    )
+    files = contract_files()
+    packaged = unpack(folder / "contracts.tar", set(files), 16 << 20)
+    require(packaged == files, "PROJECTION_CONTENT")
+    for bundle, key in (("spec", "manifest_sha256"), ("native", "native_manifest_sha256")):
+        raw = packaged[f"{bundle}/manifest.json"]
+        require(hashlib.sha256(raw).hexdigest() == expected[key], "PROJECTION_MANIFEST")
+        actual = {
+            name.removeprefix(bundle + "/"): hashlib.sha256(data).hexdigest()
+            for name, data in packaged.items()
+            if name.startswith(bundle + "/") and name != f"{bundle}/manifest.json"
+        }
+        require(actual == json.loads(raw)["files"], "PROJECTION_INVENTORY")
+    return expected
+
+
 def seal(folder, source, state):
     require(review_successor.is_hex(source, 40) and state in {"CANDIDATE", "APPROVED"})
-    names = set(INPUTS) | {"cpu-runtime.tar", wheel(folder).name, "sbom.json", "image-subject.json"}
+    spec = projection(folder)
+    names = set(INPUTS) | {
+        "contracts.tar",
+        "cpu-runtime.tar",
+        wheel(folder).name,
+        "sbom.json",
+        "image-subject.json",
+    }
     if state == "APPROVED":
         names |= {APPROVAL, "image.json"}
     release.write(
@@ -102,7 +144,7 @@ def seal(folder, source, state):
                     "buildType": IDENTITY + "/m1/v1",
                     "externalParameters": {
                         "source": source,
-                        "spec": release.read(folder / "spec.lock.json"),
+                        "spec": spec,
                     },
                 },
                 "runDetails": {
@@ -117,7 +159,7 @@ def seal(folder, source, state):
         "source": source,
         "state": state,
         "distribution": "DENY" if state == "CANDIDATE" else "OWNER_APPROVED_DEVELOPMENT_ONLY",
-        "spec": release.read(folder / "spec.lock.json"),
+        "spec": spec,
         "production_ready": False,
         "subjects": {name: sha(folder / name) for name in sorted(names)},
     }
@@ -130,6 +172,7 @@ def validate(folder, source, *, approved=False):
     manifest = release.read(folder / "manifest.json")
     state = "APPROVED" if approved else "CANDIDATE"
     names = set(INPUTS) | {
+        "contracts.tar",
         "cpu-runtime.tar",
         wheel(folder).name,
         "sbom.json",
@@ -165,7 +208,7 @@ def validate(folder, source, *, approved=False):
         <= names | {"manifest.json", "manifest.sigstore.json", APPROVAL}
     )
     require(all(sha(folder / name) == digest for name, digest in manifest["subjects"].items()))
-    require(manifest["spec"] == release.read(ROOT / "spec.lock.json"))
+    require(manifest["spec"] == projection(folder))
     require(all(sha(folder / name) == sha(ROOT / original) for name, original in INPUTS.items()))
     subject = release.read(folder / "image-subject.json")
     require(
@@ -422,6 +465,7 @@ def assemble(source, env, artifacts, *, boundary_timeout=600):
         (built,) = artifacts.glob("*.whl")
         owner_wheel.install_and_test(built, root)
         shutil.copyfile(built, OUTPUT / built.name)
+    archive(OUTPUT / "contracts.tar", contract_files())
     for name, original in INPUTS.items():
         shutil.copyfile(ROOT / original, OUTPUT / name)
     release.run(
