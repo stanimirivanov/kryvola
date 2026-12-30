@@ -5,12 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: monorepo-check-${{ github.ref }}
+  group: monorepo-check-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -37,14 +38,14 @@ jobs:
       matrix:
         component: ${{ fromJSON(needs.plan.outputs.components) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 180 || 25 }}
     env:
       COMPONENT: ${{ matrix.component }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: ${{ (matrix.component == 'platform-m1' || matrix.component == 'platform-full') && '0' || '2' }}
       - if: matrix.component == 'entrypoint'
         run: |
           python3 -m unittest discover -s tests -v
@@ -53,22 +54,26 @@ jobs:
           fi
         env:
           CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - if: matrix.component == 'spec'
+      - if: startsWith(matrix.component, 'spec')
         uses: actions/setup-node@v6
         with:
           node-version-file: spec/.node-version
-      - if: matrix.component == 'spec'
+      - if: startsWith(matrix.component, 'spec')
         run: npm install --global pnpm@12.5.1
-      - if: matrix.component != 'spec' && matrix.component != 'entrypoint'
+      - if: matrix.component != 'entrypoint' && !startsWith(matrix.component, 'spec')
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.12.5"
-      - if: matrix.component == 'engines' || matrix.component == 'fabric'
+      - if: startsWith(matrix.component, 'engines') || startsWith(matrix.component, 'fabric')
         run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy
       - if: matrix.component != 'entrypoint'
-        run: |
-          ./kryvola setup "$COMPONENT"
-          ./kryvola check "$COMPONENT"
+        run: ./kryvola setup "${COMPONENT%%-*}"
+      - if: matrix.component != 'entrypoint' && github.event_name != 'workflow_dispatch'
+        run: ./kryvola check "$COMPONENT"
+      - if: matrix.component != 'entrypoint' && github.event_name == 'workflow_dispatch'
+        run: ./kryvola check --gate "$COMPONENT"
+        env:
+          GH_TOKEN: ${{ matrix.component == 'platform-full' && github.token || '' }}
       - if: matrix.component == 'fabric' || matrix.component == 'ml'
         run: ./kryvola wheels "$COMPONENT"
       - if: matrix.component == 'platform'
