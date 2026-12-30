@@ -1,8 +1,12 @@
 import json
+import os
+import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import checks
 
@@ -102,3 +106,101 @@ class CheckSelectionTests(unittest.TestCase):
             row.unlink()
             with self.assertRaises(ValueError):
                 checks.verify(root, names, source, jobs, set(jobs))
+
+
+class FullGateTests(unittest.TestCase):
+    def invoke(self, *args, fail=None):
+        root = checks.ROOT
+        calls = []
+
+        def record(command, *, cwd, check, **kwargs):
+            self.assertTrue(check)
+            row = (Path(cwd).name, *command)
+            if row[0] == "platform":
+                env = kwargs["env"]
+                self.assertEqual(env["KRYVOLA_M1_SEPARATE_JOB"], "1")
+                self.assertNotIn("KRYVOLA_M1_DISCLOSURE_GROUP", env)
+                self.assertNotIn("KRYVOLA_M1_RECOVERY_CASE", env)
+            calls.append(row)
+            if fail and fail in row:
+                raise subprocess.CalledProcessError(17, command)
+
+        with (
+            patch.dict(
+                os.environ,
+                KRYVOLA_M1_DISCLOSURE_GROUP="partial",
+                KRYVOLA_M1_RECOVERY_CASE="partial",
+            ),
+            patch("builtins.print"),
+            patch.object(sys, "argv", ["kryvola", "check", *args]),
+            patch("shutil.which", return_value=None),
+            patch("subprocess.run", side_effect=record),
+            self.assertRaises(SystemExit) as result,
+        ):
+            runpy.run_path(str(root / "kryvola"), run_name="__main__")
+        self.assertEqual(result.exception.code, 17 if fail else 0)
+        return calls
+
+    def test_all_restores_full_commands_once(self):
+        calls = self.invoke("--all")
+        self.assertEqual(len(calls), len(set(calls)))
+        self.assertEqual(
+            [row[2] for row in calls if row[0] == "spec"],
+            ["check", "inspect", "check:canonical", "native:check"],
+        )
+        self.assertEqual(
+            [
+                row[row.index("tools/ci.py") + 1 :]
+                for row in calls
+                if "tools/ci.py" in row
+            ],
+            [
+                ("foundation",),
+                ("owner",),
+                ("tfhe",),
+                ("qualification", "--role", "fake-evaluator"),
+                ("qualification", "--role", "cpu-evaluator"),
+                ("qualification", "--role", "owner-fixture"),
+                ("native-reproduction",),
+                ("sp1-local",),
+            ],
+        )
+        for component in ("fabric", "ml", "platform"):
+            runs = [r for r in calls if r[0] == component and "tools/verify.py" in r]
+            self.assertEqual([r[-1] for r in runs], ["full"])
+            self.assertEqual("--extra" in runs[0], component != "ml")
+        for tool in ("install_temporal", "install_spire", "install_release"):
+            self.assertTrue(
+                any(f"tools/{tool}.py" in r and r[0] == "fabric" for r in calls)
+            )
+
+    def test_gate_is_selectable_and_stops_on_failure(self):
+        calls = self.invoke("--gate", "ml-full", fail="tools/verify.py")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][-2:], ("tools/verify.py", "full"))
+        self.assertEqual(
+            self.invoke("--all", fail="check:canonical")[-1][-1], "check:canonical"
+        )
+
+    def test_platform_live_suites_have_prerequisites_and_full_case_sets(self):
+        for gate, expected in {
+            "platform-m1": ["live_m1_identity.py", "live_m1_inference.py"],
+            "platform-recovery": ["live_m1_recovery.py"],
+            "platform-disclosure": [
+                "live_m1_disclosure.py",
+                "live_m1_disclosure_followups.py",
+            ],
+            "platform-worker-isolation": ["tools/m1_isolation_cluster.py"],
+        }.items():
+            with self.subTest(gate=gate):
+                calls = self.invoke("--gate", gate)
+                self.assertEqual(calls[0][-1], "tools/install_release.py")
+                self.assertEqual(calls[1][-2:], ("tools/m1.py", "install"))
+                for target in expected:
+                    self.assertEqual(sum(target in row for row in calls), 1)
+
+    def test_fast_check_does_not_run_full_gate(self):
+        self.assertEqual(
+            [row[-2:] for row in self.invoke("ml")],
+            [("tools/verify.py", "fast")],
+        )

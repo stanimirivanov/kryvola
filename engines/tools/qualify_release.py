@@ -12,7 +12,7 @@ else:
     import release
 
 
-def qualify(role):
+def qualify(role, *, elf_dir=None):
     root = release.ROOT
     target = (root / "build" / ("repro-" + role)).resolve()
     if target.parent != (root / "build").resolve() or target.exists():
@@ -42,9 +42,11 @@ def qualify(role):
         name = "kryvola-tfhe-codec-experiment"
     else:
         command += ["--manifest-path", "experiments/sp1/Cargo.toml", "-p", "kryvola-sp1-host"]
+        if elf_dir is None:
+            elf_dir = root / "build/sp1/elf"
         env.update(
-            KRYVOLA_SP1_ELF=str(root / "build/sp1/elf/metadata.elf"),
-            KRYVOLA_SP1_OTHER_ELF=str(root / "build/sp1/elf/alternate.elf"),
+            KRYVOLA_SP1_ELF=str(elf_dir / "metadata.elf"),
+            KRYVOLA_SP1_OTHER_ELF=str(elf_dir / "alternate.elf"),
         )
         name = "kryvola-sp1-host"
     binary = target / "release" / name

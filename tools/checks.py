@@ -12,6 +12,112 @@ COMPONENTS = ("spec", "engines", "fabric", "ml", "platform")
 CORE = ("entrypoint", *COMPONENTS)
 SP1 = ("sp1-build", "sp1-measurements", "sp1-qualification")
 ALL = (*CORE, *SP1)
+# Component-relative arguments to pnpm (Spec) or locked Python (other roles).
+# Keep expensive checkout verification independent of affected fast checks.
+FULL_GATES = {
+    "spec-full": (("check",), ("inspect",)),
+    "spec-canonical": (("check:canonical",),),
+    "spec-native": (("native:check",),),
+    **{
+        f"engines-{stage}": (("tools/ci.py", stage),)
+        for stage in ("foundation", "owner", "tfhe")
+    },
+    **{
+        f"engines-{role}": (("tools/ci.py", "qualification", "--role", role),)
+        for role in ("fake-evaluator", "cpu-evaluator", "owner-fixture")
+    },
+    "engines-native-reproduction": (("tools/ci.py", "native-reproduction"),),
+    "fabric-full": (
+        ("tools/install_temporal.py",),
+        ("tools/install_release.py",),
+        ("tools/install_spire.py",),
+        ("tools/verify.py", "full"),
+        ("-m", "kryvola_fabric"),
+    ),
+    "ml-full": (("tools/verify.py", "full"), ("-m", "kryvola_ml")),
+    "platform-full": (
+        ("tools/install_cosign.py",),
+        ("tools/release_conformance.py", "fetch"),
+        ("tools/workflow_assets.py", "install"),
+        ("tools/verify.py", "full"),
+        ("-m", "kryvola_platform", "config/foundation.json"),
+    ),
+    # Published M1 reference checks. Same-checkout candidate admission remains
+    # a separate workflow with its own inputs and qualification report.
+    "platform-m1": (
+        ("-m", "tools.m1_envelope", "check", "evidence/m1-supported-envelope.json"),
+        (
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "live_m1_identity.py",
+            "-v",
+        ),
+        ("tools/m1.py", "ci"),
+        (
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "live_m1_inference.py",
+            "-v",
+        ),
+        (
+            "-m",
+            "tools.m1_envelope",
+            "measure",
+            "build/m1-supported-envelope.json",
+            "--pairs",
+            "1",
+        ),
+        ("tools/m1_isolation_local.py",),
+    ),
+    "platform-cluster": (("tools/m1_cluster.py", "ci"),),
+    "platform-worker-isolation": (
+        ("tools/m1_live_infra.py",),
+        ("tools/m1_isolation_cluster.py",),
+    ),
+    "platform-recovery": (
+        (
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "live_m1_recovery.py",
+            "-v",
+        ),
+    ),
+    "platform-disclosure": (
+        ("tools/m1_disclosure.py", "install"),
+        (
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "live_m1_disclosure.py",
+            "-v",
+        ),
+        (
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "live_m1_disclosure_followups.py",
+            "-v",
+        ),
+    ),
+}
 DEPENDENTS = {
     "engines": {"engines", "platform"},
     "fabric": {"fabric", "platform"},
@@ -40,6 +146,17 @@ PROOF_INPUTS = (
     "engines/pyproject.toml",
     "engines/.python-version",
 )
+
+
+M1_INSTALL = (("tools/install_release.py",), ("tools/m1.py", "install"))
+CLUSTER_INSTALL = (("tools/m1_cluster.py", "install"),)
+PREREQUISITES = {
+    "platform-m1": M1_INSTALL,
+    "platform-cluster": CLUSTER_INSTALL,
+    "platform-worker-isolation": M1_INSTALL + CLUSTER_INSTALL,
+    "platform-recovery": M1_INSTALL,
+    "platform-disclosure": M1_INSTALL,
+}
 
 
 def select(paths):

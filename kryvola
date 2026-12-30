@@ -2,6 +2,7 @@
 """Run existing Kryvola component tools from any working directory."""
 
 import argparse
+import os
 import shlex
 import shutil
 import subprocess
@@ -75,6 +76,32 @@ def check_wheel(component):
         )
 
 
+def run_gate(name, installed):
+    component = name.partition("-")[0]
+    env = os.environ.copy()
+    if component == "spec":
+        prefix = ["pnpm"]
+    else:
+        prefix = [*uv_command(), "run", "--locked"]
+        if component in {"fabric", "platform"}:
+            prefix.extend(["--extra", "conformance"])
+        prefix.append("python")
+    if component == "platform":
+        # Run the live suites separately, always with their complete case set.
+        env["KRYVOLA_M1_SEPARATE_JOB"] = "1"
+        for suite in ("RECOVERY", "DISCLOSURE"):
+            for selector in ("CASE", "GROUP"):
+                env.pop(f"KRYVOLA_M1_{suite}_{selector}", None)
+    for args in checks.PREREQUISITES.get(name, ()):
+        if args not in installed:
+            subprocess.run([*prefix, *args], cwd=ROOT / component, env=env, check=True)
+            installed.add(args)
+    for args in checks.FULL_GATES[name]:
+        command = [*prefix, *args]
+        print(f"{name} > {shlex.join(command)}", flush=True)
+        subprocess.run(command, cwd=ROOT / component, env=env, check=True)
+
+
 def check_checkout(jobs):
     if "entrypoint" in jobs:
         subprocess.run(["git", "diff", "--check", "HEAD"], cwd=ROOT, check=True)
@@ -100,12 +127,15 @@ def main():
         "action", choices=("setup", "check", "contracts", "wheels", "candidate", "dev")
     )
     parser.add_argument("components", metavar="COMPONENT", nargs="*", help=", ".join(COMPONENTS))
+    parser.add_argument("--gate", choices=checks.FULL_GATES, help="run one full checkout gate")
     parser.add_argument("--warm", action="store_true", help="repeat dev infer on the same services")
     parser.add_argument("--all", action="store_true", help="run all checkout gates, including SP1")
     parser.add_argument(
         "--base", metavar="REVISION", help="compare check inputs with this revision"
     )
     args = parser.parse_args()
+    if args.gate and (args.action != "check" or args.components or args.all or args.base):
+        parser.error("--gate requires check without components, --base or --all")
     if args.warm and args.action != "dev":
         parser.error("--warm requires dev infer")
     if args.action == "dev" and args.components != ["infer"]:
@@ -121,11 +151,17 @@ def main():
         parser.error(f"unknown component: {', '.join(sorted(unknown))}")
     try:
         if args.action == "check" and not args.components:
-            paths = (
-                None
-                if args.all
-                else checks.changed_paths(ROOT, args.base or "origin/main", worktree=True)
-            )
+            if args.gate:
+                run_gate(args.gate, set())
+                return 0
+            if args.all:
+                check_checkout(("entrypoint",))
+                installed = set()
+                for name in checks.FULL_GATES:
+                    run_gate(name, installed)
+                check_checkout(checks.SP1)
+                return 0
+            paths = checks.changed_paths(ROOT, args.base or "origin/main", worktree=True)
             selected = checks.select(paths)
             print("Checks: " + ", ".join(selected), flush=True)
             check_checkout(selected)
