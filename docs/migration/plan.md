@@ -1,5 +1,20 @@
 # Kryvola monorepo and language consolidation
 
+## M01.5 direction after cutover
+
+Use [ADR 0006](../../spec/docs/adr/0006-local-rust.md) and the
+[M01.5 issue list](https://github.com/stanimirivanov/kryvola/milestone/4)
+for new consolidation work. Keep this earlier proposal as the monorepo
+migration record. Its optional Temporal and Ray ports end here. Retain the
+existing runtime for comparison until the installed single-host replacement
+passes the new gates. The Python SDK remains available on the reference path
+until callers migrate. The Rust SDK replaces it at cutover.
+
+Keep the development and clean qualification paths distinct. Historical
+cluster and published-package evidence stays bound to its original inputs.
+One checkout and one required status remain the development targets.
+Production and distribution remain disabled.
+
 Proposal for work before M2. Migration steps are separate from the roadmap's KRY identifiers.
 
 ## What the first proposal missed

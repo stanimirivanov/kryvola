@@ -1,5 +1,18 @@
 # Kryvola: Implementation Plan v2
 
+## M01.5 amendment for local development
+
+[ADR 0006](adr/0006-local-rust.md) maps KRY-011 through KRY-024 to the
+single-host Rust target. The original tasks below describe the reference
+implementation and its evidence. Keep their behavioral gates during migration.
+The new profile requires separate qualification before default use.
+
+Revisit KRY-028 and KRY-035 before scheduling M02 work. Require bounded
+prover resources, backpressure, recovery and evidence failure tests on the
+chosen scheduler. Ray pools are historical for this profile. Reassess
+KRY-032 against measured local transfer costs before introducing Flight.
+This amendment starts no M02 implementation and enables no production profile.
+
 *Version 2 · 25 October 2026 · Companion to `kryvola-design-v2.md`*
 
 This roadmap turns Kryvola into a supported confidential inference service before expanding it into a protocol composition research platform. It specifies 60 issue-ready work packages across six milestones. These are proposed GitHub issues, not issues that have been created. The documents available for this review are the original design and implementation plan; repository names below specify intended ownership, not an assertion that code, CI, or deployments have been inspected.
