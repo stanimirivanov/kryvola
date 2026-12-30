@@ -1,6 +1,7 @@
 """Offline publication controls; full CI exercises actual builds and signatures."""
 
 import copy
+import hashlib
 import shutil
 import subprocess
 import sys
@@ -20,11 +21,20 @@ class ReleaseTests(unittest.TestCase):
         wheel = f"kryvola_ml-{release.version(SOURCE)}-py3-none-any.whl"
         for name in ("LICENSE", "uv.lock", "sbom.spdx.json"):
             (folder / name).write_bytes(b"public-fixture")
+        shutil.copyfile(release.ROOT / "uv.lock", folder / "uv.lock")
         with ZipFile(folder / wheel, "w") as archive:
+            for path in (release.ROOT / "src/kryvola_ml").rglob("*"):
+                if path.is_file() and "__pycache__" not in path.parts:
+                    archive.write(path, path.relative_to(release.ROOT / "src").as_posix())
+            for path in (release.ROOT / "fixtures/fhe-q1").iterdir():
+                archive.write(path, "kryvola_ml/_fixtures/fhe-q1/" + path.name)
+            for suffix in ("WHEEL", "RECORD", "licenses/LICENSE"):
+                archive.writestr(f"kryvola_ml-{release.version(SOURCE)}.dist-info/{suffix}", b"")
             archive.writestr(
                 f"kryvola_ml-{release.version(SOURCE)}.dist-info/METADATA",
                 f"Name: kryvola-ml\nVersion: {release.version(SOURCE)}\n",
             )
+        spec = release.projection(folder / wheel)
         release.write(
             folder / "provenance.json",
             {
@@ -33,11 +43,12 @@ class ReleaseTests(unittest.TestCase):
                 "subject": [{"name": wheel, "digest": {"sha256": release.sha(folder / wheel)}}],
                 "predicate": {
                     "buildDefinition": {
+                        "resolvedDependencies": release.dependencies(SOURCE, spec),
                         "externalParameters": {
                             "repository": release.REPOSITORY,
                             "ref": SOURCE,
                             "version": release.version(SOURCE),
-                        }
+                        },
                     },
                     "runDetails": {
                         "builder": {"id": release.IDENTITY.removeprefix("https://github.com/")}
@@ -47,6 +58,7 @@ class ReleaseTests(unittest.TestCase):
         )
         manifest = {
             "schema_version": "ml-publication-v1",
+            "spec": spec,
             "source": SOURCE,
             "version": release.version(SOURCE),
             "distribution": "EXPERIMENTAL_BASELINE_ONLY",
@@ -142,7 +154,8 @@ class ReleaseTests(unittest.TestCase):
             )
             wheel = next((stage / "dist").glob("*.whl"))
             for resource in ("_spec", "_wire", "_fixtures"):
-                broken = root / f"missing-{resource}.whl"
+                broken = root / resource / wheel.name
+                broken.parent.mkdir()
                 with ZipFile(wheel) as original, ZipFile(broken, "w") as target:
                     for entry in original.infolist():
                         if not entry.filename.startswith(f"kryvola_ml/{resource}/"):
@@ -177,6 +190,77 @@ class ReleaseTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "PUBLICATION_BUILDER_MISMATCH"),
             ):
                 release.verify(folder, SOURCE)
+
+    def test_rehashed_wheel_cannot_substitute_staged_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest = self.fixture(folder)
+            wheel = next(folder.glob("*.whl"))
+            with ZipFile(wheel) as archive:
+                files = {name: archive.read(name) for name in archive.namelist()}
+            for name, value in (
+                ("kryvola_ml/_spec/manifest.json", None),
+                ("kryvola_ml/_wire/descriptor.bin", b"stale"),
+                ("kryvola_ml/_wire/extra.json", b"extra"),
+                ("kryvola_ml/sdk/client.py", b"stale"),
+                ("kryvola_ml/sdk/extra.py", b"extra"),
+                (f"kryvola_ml-{release.version(SOURCE)}.dist-info/extra", b"extra"),
+                ("kryvola_ml/_fixtures/fhe-q1/program.txt", b"changed"),
+            ):
+                with self.subTest(name=name):
+                    with ZipFile(wheel, "w") as archive:
+                        for member, data in (files | {name: value}).items():
+                            if data is not None:
+                                archive.writestr(member, data)
+                    digest = release.sha(wheel)
+                    provenance = release.read(folder / "provenance.json")
+                    provenance["subject"][0]["digest"]["sha256"] = digest
+                    release.write(folder / "provenance.json", provenance)
+                    manifest["subjects"][wheel.name] = digest
+                    manifest["subjects"]["provenance.json"] = release.sha(
+                        folder / "provenance.json"
+                    )
+                    release.write(folder / "manifest.json", manifest)
+                    with self.assertRaisesRegex(ValueError, "WHEEL_PROJECTION"):
+                        release.validate(folder, SOURCE)
+
+    def test_both_provenance_hashes_must_describe_the_installed_wheel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest = self.fixture(folder)
+            path = folder / "provenance.json"
+            original = release.read(path)
+            spec = manifest["spec"]
+            self.assertEqual(spec["schema_version"], "kryvola-projection-v1")
+            with ZipFile(next(folder.glob("*.whl"))) as wheel:
+                for bundle, key in (
+                    ("_spec", "manifest_sha256"),
+                    ("_wire", "native_manifest_sha256"),
+                ):
+                    raw = wheel.read(f"kryvola_ml/{bundle}/manifest.json")
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(), spec[key])
+            for uri in ("urn:kryvola:spec-bundle", "urn:kryvola:native-bundle"):
+                forged = copy.deepcopy(original)
+                dependencies = forged["predicate"]["buildDefinition"]["resolvedDependencies"]
+                dependency = next(item for item in dependencies if item["uri"] == uri)
+                dependency["digest"]["sha256"] = "0" * 64
+                release.write(path, forged)
+                manifest["subjects"][path.name] = release.sha(path)
+                release.write(folder / "manifest.json", manifest)
+                with (
+                    self.subTest(uri=uri),
+                    self.assertRaisesRegex(ValueError, "RELEASE_PROVENANCE"),
+                ):
+                    release.validate(folder, SOURCE)
+
+    def test_rehashed_archival_metadata_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest = self.fixture(folder)
+            manifest["spec"] = release.read(release.ROOT / "spec.lock.json")
+            release.write(folder / "manifest.json", manifest)
+            with self.assertRaises(ValueError):
+                release.validate(folder, SOURCE)
 
 
 if __name__ == "__main__":

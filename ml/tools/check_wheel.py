@@ -1,12 +1,12 @@
 """CI-only wheel resource and isolated import check; no source checkout on sys.path."""
 
 import argparse
-import json
 import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+
+from wheel_projection import projection
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -16,15 +16,7 @@ candidates = [args.wheel] if args.wheel else list((ROOT / "dist").glob("*.whl"))
 if len(candidates) != 1:
     raise ValueError("EXPECTED_ONE_EXPLICIT_WHEEL")
 wheel = candidates[0].resolve()
-with ZipFile(wheel) as archive:
-    for folder in ("_spec", "_wire"):
-        source = ROOT / "src/kryvola_ml" / folder
-        manifest = json.loads((source / "manifest.json").read_bytes())
-        for name in ["manifest.json", *manifest["files"]]:
-            assert archive.read(f"kryvola_ml/{folder}/{name}") == (source / name).read_bytes()
-    fixture = ROOT / "fixtures/fhe-q1"
-    for path in fixture.iterdir():
-        assert archive.read(f"kryvola_ml/_fixtures/fhe-q1/{path.name}") == path.read_bytes()
+projection(wheel)
 SMOKE = """import json, sys
 sys.path.insert(0, sys.argv[1])
 import kryvola_ml
