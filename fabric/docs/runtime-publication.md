@@ -8,10 +8,16 @@ separate. The supported target is Linux x86_64.
 
 | Artifact | Boundary |
 |---|---|
-| `runtime-SHA.tar` | Release-mode `fabric-runtime`, all ordered SQL migrations, licence, Cargo lock, Rust toolchain and Spec pin. Includes registry/upload services, messaging, maintenance and release decisions. |
+| `runtime-SHA.tar` | Release-mode `fabric-runtime`, all ordered SQL migrations, licence, Cargo lock, Rust toolchain and verified generated and native contract manifests. Includes registry/upload services, messaging, maintenance and release decisions. |
 | `owner-SHA.tar` | Release-mode `kryvola-owner-agent` and licence only. Provision Secret Service, coreutils timeout and the separately qualified `kryvola-owner==0.1.0.dev2` interpreter. No owner key or compute Python environment is bundled. |
 | `kryvola_fabric_workflow-VERSION-py3-none-any.whl` | Python 3.14.7 Temporal workflows, recovery/release activities and host Ray dispatcher, including its existing `ray_worker` validation-helper dependency. No gRPC, owner binding or conformance implementation. |
 | `kryvola_fabric_ray-VERSION-py3-none-any.whl` | Python 3.12.14 fixed Ray job entrypoint and metadata codec. No Temporal workflow or owner binding. |
+
+Current checkout builds use `projection.json` to identify both manifests in
+the runtime archive. Recording and validation compare their hashes with
+the checkout projections and verify both role wheels against the staged
+modules and schemas. Rebuild local packages when this inventory changes.
+Use the historical Platform verifier for archived releases with Spec locks.
 
 `packaging/m1.json` declares the role APIs. Install the role wheels in different
 environments: they intentionally provide different subsets of the

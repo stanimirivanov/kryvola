@@ -16,12 +16,21 @@ def fixture_manifest(folder):
         (folder / name).write_bytes(b"fixture")
     for role in ("runtime", "owner"):
         runtime.tar(
-            folder / f"{role}-{source}.tar", {name: b"fixture" for name in runtime.assets(role)}
+            folder / f"{role}-{source}.tar",
+            {
+                name: (runtime.ROOT / name).read_bytes()
+                if name in runtime.MANIFESTS
+                else b"fixture"
+                for name in runtime.assets(role)
+            },
         )
     for role, config in runtime.inventory()["python"].items():
         with ZipFile(folder / runtime.wheel_name(role, source), "w") as archive:
             for name in config["modules"]:
-                archive.writestr("kryvola_fabric/" + name, b"fixture")
+                archive.writestr(
+                    "kryvola_fabric/" + name,
+                    (runtime.ROOT / "src/kryvola_fabric" / name).read_bytes(),
+                )
             for path in (runtime.ROOT / "src/kryvola_fabric/_spec").rglob("*"):
                 if path.is_file():
                     archive.writestr(
@@ -40,7 +49,7 @@ def fixture_manifest(folder):
             )
             archive.writestr(info + "WHEEL", "fixture")
             archive.writestr(info + "RECORD", "fixture")
-    write(folder / "spec.lock.json", read(runtime.ROOT / "spec.lock.json"))
+    write(folder / "projection.json", runtime.release.projection())
     write(folder / "inventory.json", runtime.inventory())
     write(
         folder / "native-runtime.json",
@@ -110,3 +119,52 @@ class NativeLibraryTests(unittest.TestCase):
                 return_value=SimpleNamespace(stdout=f"libexample.so.1 => {link} (0x0000)\n"),
             ):
                 self.assertEqual(runtime.libraries(Path("fixture")), {str(real): runtime.sha(real)})
+
+
+class InstalledProjectionTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.manifest = fixture_manifest(self.folder)
+        self.source = self.manifest["source"]
+        self.archive = self.folder / f"runtime-{self.source}.tar"
+
+    def test_unpacked_manifests_identify_current_contracts(self):
+        import hashlib
+        import tarfile
+
+        self.assertNotIn("spec.lock.json", self.manifest["subjects"])
+        self.assertEqual(self.manifest["spec"], read(self.folder / "projection.json"))
+        with tarfile.open(self.archive) as archive:
+            for bundle, key in (("spec", "manifest_sha256"), ("native", "native_manifest_sha256")):
+                member = archive.extractfile(f"contracts/{bundle}/manifest.json")
+                assert member is not None
+                self.assertEqual(
+                    hashlib.sha256(member.read()).hexdigest(), self.manifest["spec"][key]
+                )
+        self.assertEqual(runtime.validate(self.folder, self.source), self.manifest)
+
+    def test_rehashed_stale_runtime_contracts_cannot_be_recorded(self):
+        contents = {name: b"fixture" for name in runtime.assets("runtime")}
+        runtime.tar(self.archive, contents)
+        with self.assertRaises(ValueError):
+            runtime.record(self.folder, self.source)
+
+    def test_changed_role_wheel_cannot_be_recorded(self):
+        for role in runtime.inventory()["python"]:
+            path = self.folder / runtime.wheel_name(role, self.source)
+            original = path.read_bytes()
+            with ZipFile(path) as wheel:
+                files = {name: wheel.read(name) for name in wheel.namelist()}
+            for member in ("kryvola_fabric/_spec/descriptor.bin", "kryvola_fabric/control.py"):
+                with ZipFile(path, "w") as wheel:
+                    for name, content in files.items():
+                        wheel.writestr(name, b"stale" if name == member else content)
+                with self.subTest(role=role, member=member), self.assertRaises(ValueError):
+                    runtime.record(self.folder, self.source)
+            path.write_bytes(original)
+
+    def test_archival_lock_cannot_replace_current_identity(self):
+        stale = read(runtime.ROOT / "spec.lock.json")
+        write(self.folder / "projection.json", stale)
+        with self.assertRaises(ValueError):
+            runtime.record(self.folder, self.source)

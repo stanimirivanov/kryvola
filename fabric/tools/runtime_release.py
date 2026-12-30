@@ -1,6 +1,7 @@
 """Separate M1 delivery assets; does not rename or replace the M0 publication."""
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -34,13 +35,19 @@ def libraries(binary):
     return {str(path): sha(path) for path in sorted(paths)}
 
 
+MANIFESTS = {
+    "contracts/spec/manifest.json": "manifest_sha256",
+    "contracts/native/manifest.json": "native_manifest_sha256",
+}
+
+
 def assets(role):
     if role == "owner":
         return {"bin/kryvola-owner-agent", "LICENSE"}
     return {
         "bin/fabric-runtime",
         "LICENSE",
-        "spec.lock.json",
+        *MANIFESTS,
         "Cargo.lock",
         "rust-toolchain.toml",
     } | {
@@ -67,7 +74,7 @@ def subjects(source):
         | {wheel_name(role, source) for role in inventory()["python"]}
         | {
             "inventory.json",
-            "spec.lock.json",
+            "projection.json",
             "Cargo.lock",
             "uv.lock",
             "rust-toolchain.toml",
@@ -82,6 +89,7 @@ def subjects(source):
 
 
 def record(folder, source):
+    spec = installed_projection(folder, source)
     names = subjects(source) - {"provenance.json"}
     write(
         folder / "provenance.json",
@@ -96,7 +104,7 @@ def record(folder, source):
                     "buildType": release.REPOSITORY + "/m1-runtime/v1",
                     "externalParameters": {
                         "source": source,
-                        "spec": read(folder / "spec.lock.json"),
+                        "spec": spec,
                     },
                 },
                 "runDetails": {
@@ -109,7 +117,7 @@ def record(folder, source):
         "schema_version": "fabric-m1-publication-v1",
         "source": source,
         "version": release.version(source),
-        "spec": read(folder / "spec.lock.json"),
+        "spec": spec,
         "production_ready": False,
         "subjects": {name: sha(folder / name) for name in sorted(subjects(source))},
     }
@@ -131,8 +139,7 @@ def validate(folder, source):
         or {path.name for path in folder.iterdir()}
         - subjects(source)
         - {"manifest.json", "manifest.sigstore.json"}
-        or manifest["spec"] != read(ROOT / "spec.lock.json")
-        or read(folder / "spec.lock.json") != manifest["spec"]
+        or read(folder / "projection.json") != manifest["spec"]
         or read(folder / "inventory.json") != inventory()
     ):
         raise ValueError("M1_MANIFEST_MISMATCH")
@@ -146,6 +153,29 @@ def validate(folder, source):
         or set(native["libraries"]) != {"runtime", "owner"}
     ):
         raise ValueError("M1_NATIVE_RUNTIME_MISMATCH")
+    if manifest["spec"] != installed_projection(folder, source):
+        raise ValueError("M1_MANIFEST_MISMATCH")
+    provenance = read(folder / "provenance.json")
+    if (
+        provenance["_type"] != "https://in-toto.io/Statement/v1"
+        or provenance["predicateType"] != "https://slsa.dev/provenance/v1"
+    ):
+        raise ValueError("M1_PROVENANCE_MISMATCH")
+    if provenance["subject"] != [
+        {"name": name, "digest": {"sha256": manifest["subjects"][name]}}
+        for name in sorted(subjects(source) - {"provenance.json"})
+    ] or provenance["predicate"]["buildDefinition"]["externalParameters"] != {
+        "source": source,
+        "spec": manifest["spec"],
+    }:
+        raise ValueError("M1_PROVENANCE_MISMATCH")
+    return manifest
+
+
+def installed_projection(folder, source):
+    identity = release.projection()
+    if read(folder / "projection.json") != identity:
+        raise ValueError("M1_STAGED_PROJECTION_MISMATCH")
     for role in ("owner", "runtime"):
         with tarfile.open(folder / f"{role}-{source}.tar") as archive:
             members = archive.getmembers()
@@ -160,6 +190,14 @@ def validate(folder, source):
                 )
             ):
                 raise ValueError("M1_ROLE_ASSET_MISMATCH")
+            if role == "runtime":
+                for path, key in MANIFESTS.items():
+                    member = archive.extractfile(path)
+                    if (
+                        member is None
+                        or hashlib.sha256(member.read((1 << 20) + 1)).hexdigest() != identity[key]
+                    ):
+                        raise ValueError("M1_RUNTIME_PROJECTION_MISMATCH")
     for role, config in inventory()["python"].items():
         with ZipFile(folder / wheel_name(role, source)) as archive:
             names = archive.namelist()
@@ -187,24 +225,13 @@ def validate(folder, source):
                 or metadata["Requires-Python"] != f"=={config['python']}"
             ):
                 raise ValueError("M1_WHEEL_DEPENDENCY_MISMATCH")
+            for name in modules:
+                if archive.read(name) != (ROOT / "src" / name).read_bytes():
+                    raise ValueError("M1_WHEEL_MODULE_SKEW")
             for name in resources:
                 if archive.read(name) != (ROOT / "src" / name).read_bytes():
                     raise ValueError("M1_WHEEL_SCHEMA_SKEW")
-    provenance = read(folder / "provenance.json")
-    if (
-        provenance["_type"] != "https://in-toto.io/Statement/v1"
-        or provenance["predicateType"] != "https://slsa.dev/provenance/v1"
-    ):
-        raise ValueError("M1_PROVENANCE_MISMATCH")
-    if provenance["subject"] != [
-        {"name": name, "digest": {"sha256": manifest["subjects"][name]}}
-        for name in sorted(subjects(source) - {"provenance.json"})
-    ] or provenance["predicate"]["buildDefinition"]["externalParameters"] != {
-        "source": source,
-        "spec": manifest["spec"],
-    }:
-        raise ValueError("M1_PROVENANCE_MISMATCH")
-    return manifest
+    return identity
 
 
 def build():
@@ -233,7 +260,8 @@ def build():
             contents[name] = path.read_bytes()
         tar(OUTPUT / f"{role}-{source}.tar", contents)
     write(OUTPUT / "native-runtime.json", native)
-    for name in ("spec.lock.json", "Cargo.lock", "uv.lock", "rust-toolchain.toml"):
+    write(OUTPUT / "projection.json", release.projection())
+    for name in ("Cargo.lock", "uv.lock", "rust-toolchain.toml"):
         shutil.copyfile(ROOT / name, OUTPUT / name)
     for name in ("ray.lock", "workflow.lock", "ray.Dockerfile"):
         shutil.copyfile(ROOT / "packaging" / name, OUTPUT / name)
