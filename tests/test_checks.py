@@ -204,3 +204,69 @@ class FullGateTests(unittest.TestCase):
             [row[-2:] for row in self.invoke("ml")],
             [("tools/verify.py", "fast")],
         )
+
+
+class HostedInventoryTests(unittest.TestCase):
+    def invoke(self, *args, **env):
+        return subprocess.run(
+            [sys.executable, "tools/checks.py", *args],
+            cwd=checks.ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            env={
+                **os.environ,
+                "GITHUB_OUTPUT": "",
+                "GITHUB_RUN_ID": "123",
+                "GITHUB_RUN_ATTEMPT": "2",
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                **env,
+            },
+        )
+
+    def test_manual_inventory_cannot_be_narrowed_by_base(self):
+        plan = self.invoke("plan", "--base", "HEAD")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertEqual(
+            json.loads(plan.stdout), ["entrypoint", *checks.FULL_GATES, *checks.SP1]
+        )
+
+    def test_full_summary_rejects_incomplete_or_foreign_evidence(self):
+        expected = ["entrypoint", *checks.FULL_GATES, *checks.SP1]
+        jobs = {
+            name: {"result": "success"}
+            for name in ("plan", "checks", "sp1-build", "sp1-host")
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for name in expected:
+                report = self.invoke("report", name, folder)
+                self.assertEqual(report.returncode, 0, report.stderr)
+
+            def verify(names=expected):
+                return self.invoke(
+                    "verify",
+                    folder,
+                    EXPECTED_CHECKS=json.dumps(names),
+                    NEEDS_JSON=json.dumps(jobs),
+                )
+
+            good = verify()
+            self.assertEqual(good.returncode, 0, good.stderr)
+            for failure in ("cancelled", "failure", "skipped"):
+                jobs["checks"]["result"] = failure
+                self.assertNotEqual(verify().returncode, 0)
+            jobs["checks"]["result"] = "success"
+            target = Path(folder) / "ml-full.json"
+            saved = json.loads(target.read_text())
+            for key, wrong in (
+                ("source", "b" * 40),
+                ("attempt", "1"),
+                ("run_id", "124"),
+            ):
+                target.write_text(json.dumps(saved | {key: wrong}))
+                self.assertNotEqual(verify().returncode, 0)
+            target.unlink()
+            self.assertNotEqual(verify().returncode, 0)
+            self.assertNotEqual(
+                verify([n for n in expected if n != "ml-full"]).returncode, 0
+            )

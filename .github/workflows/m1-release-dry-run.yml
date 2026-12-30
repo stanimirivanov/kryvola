@@ -29,9 +29,13 @@ jobs:
         working-directory: platform
         run: python3 -m tools.m1_release_dry_run admit
 
+  full-checks:
+    needs: admit
+    uses: ./.github/workflows/check.yml
+
   prepare:
     if: inputs.operation == 'prepare'
-    needs: admit
+    needs: [admit, full-checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -63,7 +67,7 @@ jobs:
 
   select:
     if: inputs.operation == 'select'
-    needs: admit
+    needs: [admit, full-checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

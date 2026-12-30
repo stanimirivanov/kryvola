@@ -20,5 +20,22 @@ cancelled, missing, and stale results for selected jobs. The SP1 hosts verify
 the guest manifest before running. The check workflow uses read-only repository
 permissions.
 
-Package-first M1 inference still runs through `./kryvola dev infer`. The full
-recovery, disclosure, and isolation campaigns are separate qualification gates.
+Package-first M1 inference still runs through `./kryvola dev infer`. The installed
+candidate campaigns remain separate from the published reference checks.
+
+## Full checkout checks
+
+Use the manual Monorepo checks workflow on a clean revision to run every
+gate from `tools/checks.py` plus the three SP1 stages. The main-only release
+dry run calls that same workflow after admission. Both preparation and
+selection require a successful summary from that dispatch. The summary
+rejects reports from a different revision, run or attempt. Rerun **all**
+jobs after a failed full run so that every report belongs to the new attempt.
+
+For local diagnosis use `./kryvola check --gate ml-full`, for example.
+`./kryvola --help` lists the gate names. Native qualification requires
+clean source and fresh build targets. The full Platform reference checks
+need Linux Docker, the pinned historical downloads and GitHub read access.
+They exercise published M1 inputs. The installed same-checkout qualification
+still binds its own candidate and suite evidence separately. No checkout
+check grants release permission.

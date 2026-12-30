@@ -118,6 +118,8 @@ FULL_GATES = {
         ),
     ),
 }
+FULL = ("entrypoint", *FULL_GATES, *SP1)
+REPORT_NAMES = tuple(dict.fromkeys((*ALL, *FULL_GATES)))
 DEPENDENTS = {
     "engines": {"engines", "platform"},
     "fabric": {"fabric", "platform"},
@@ -228,9 +230,15 @@ def changed_paths(root, base, *, worktree=False):
 
 
 def result(name, source):
-    if name not in ALL or not re.fullmatch("[0-9a-f]{40}", source):
+    if name not in REPORT_NAMES or not re.fullmatch("[0-9a-f]{40}", source):
         raise ValueError("Invalid checkout check identity")
-    return {"job": name, "source": source, "result": "success"}
+    return {
+        "job": name,
+        "source": source,
+        "result": "success",
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+        "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+    }
 
 
 def verify(folder, expected, source, jobs, required):
@@ -260,7 +268,7 @@ def main():
     plan = subcommands.add_parser("plan")
     plan.add_argument("--base")
     report = subcommands.add_parser("report")
-    report.add_argument("name", choices=ALL)
+    report.add_argument("name", choices=REPORT_NAMES)
     report.add_argument("folder", type=Path)
     summary = subcommands.add_parser("verify")
     summary.add_argument("folder", type=Path)
@@ -268,10 +276,11 @@ def main():
     source = git(ROOT, "rev-parse", "HEAD").decode().strip()
     if source != os.environ.get("GITHUB_SHA", source):
         raise ValueError("Check checkout differs from the event revision")
+    full = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
     if args.action == "plan":
-        jobs = select(changed_paths(ROOT, args.base))
+        jobs = FULL if full else select(changed_paths(ROOT, args.base))
         proof = bool(set(jobs) & set(SP1))
-        components = [name for name in CORE if name in jobs]
+        components = [name for name in jobs if name not in SP1]
         output = {
             "components": json.dumps(components),
             "proof": json.dumps(proof),
@@ -288,6 +297,8 @@ def main():
         )
     else:
         expected = json.loads(os.environ["EXPECTED_CHECKS"])
+        if full and expected != list(FULL):
+            raise ValueError("Incomplete full checkout inventory")
         jobs = json.loads(os.environ["NEEDS_JSON"])
         required = {"plan", "checks"}
         if set(expected) & set(SP1):
