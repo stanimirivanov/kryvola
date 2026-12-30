@@ -225,4 +225,4 @@ def qualification(digest: str) -> None:
     configuration()
     verify_guests(ELF_DIR, revision(), digest)
     release.install()
-    qualify_release.qualify("local-prover")
+    qualify_release.qualify("local-prover", elf_dir=ELF_DIR)

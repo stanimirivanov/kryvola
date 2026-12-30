@@ -19,6 +19,25 @@ class GuestTransferTests(unittest.TestCase):
             (self.root / name).write_bytes(b"\x7fELFtest-only-" + name.encode())
         self.digest = sp1_ci.write_manifest(self.root, self.revision)
 
+    def test_qualification_build_uses_the_verified_guest_directory(self):
+        from unittest.mock import patch
+
+        from tools import release
+
+        with (
+            patch.object(sp1_ci, "configuration"),
+            patch.object(sp1_ci, "revision", return_value=self.revision),
+            patch.object(sp1_ci, "ELF_DIR", self.root),
+            patch.object(release, "ROOT", self.root / "isolated"),
+            patch.object(release, "install"),
+            patch.object(release, "run", side_effect=InterruptedError) as build,
+            self.assertRaises(InterruptedError),
+        ):
+            sp1_ci.qualification(self.digest)
+        env = build.call_args.kwargs["env"]
+        self.assertEqual(Path(env["KRYVOLA_SP1_ELF"]), self.root / "metadata.elf")
+        self.assertEqual(Path(env["KRYVOLA_SP1_OTHER_ELF"]), self.root / "alternate.elf")
+
     def test_round_trip_and_context_binding(self):
         sp1_ci.verify_guests(self.root, self.revision, self.digest)
         for revision, digest in (
