@@ -45,7 +45,7 @@ FULL_GATES = {
     # Published M1 reference checks. Same-checkout candidate admission remains
     # a separate workflow with its own inputs and qualification report.
     "platform-m1": (
-        ("tools/replay_envelope.py",),
+        ("tools/replay_reference.py",),
         (
             "-m",
             "unittest",

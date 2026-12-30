@@ -73,7 +73,7 @@ def main() -> None:
             run("ctest", "--test-dir", "build/cpp", "--output-on-failure")
         else:
             run("uv", "build", "--no-build-isolation", "--wheel")
-        run(sys.executable, "tools/integration.py", "ci")
+        run(sys.executable, "tools/replay_reference.py", "--m0")
         if os.environ.get("KRYVOLA_M1_SEPARATE_JOB") != "1":
             run(
                 sys.executable,

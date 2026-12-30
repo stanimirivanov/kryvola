@@ -149,7 +149,7 @@ class HistoricalReplayTests(unittest.TestCase):
     def test_changed_report_stops_before_execution_and_removes_fixture(self):
         from unittest.mock import patch
 
-        from tools import replay_envelope as replay
+        from tools import replay_reference as replay
 
         with (
             tempfile.TemporaryDirectory() as folder,
@@ -172,4 +172,30 @@ class HistoricalReplayTests(unittest.TestCase):
             self.assertEqual(
                 [call.args[0][:3] for call in run.call_args_list],
                 [["git", "worktree", "add"], ["git", "worktree", "remove"]],
+            )
+
+    def test_integration_uses_the_archived_lock_and_public_inputs(self):
+        from unittest.mock import patch
+
+        from tools import replay_reference as replay
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(replay, "ROOT", Path(folder)):
+            fixture = replay.ROOT / "reference"
+            fixture.mkdir()
+            for item in (
+                ".tools/cosign",
+                "build/workflow-assets/fabric/uv.lock",
+                "build/release-conformance/spec-evidence.json",
+            ):
+                source = replay.ROOT / item
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text(item)
+            with patch.object(replay.subprocess, "run") as run:
+                replay.integration(fixture)
+            self.assertEqual(run.call_args.kwargs["cwd"], fixture)
+            self.assertIn("--locked", run.call_args.args[0])
+            self.assertEqual(run.call_args.args[0][-2:], ["tools/integration.py", "ci"])
+            self.assertEqual(
+                (fixture / "build/workflow-assets/fabric/uv.lock").read_text(),
+                "build/workflow-assets/fabric/uv.lock",
             )
