@@ -15,8 +15,10 @@ from zipfile import ZipFile
 
 if __package__:
     from .install_release import tool
+    from .wheel_projection import projection
 else:
     from install_release import tool
+    from wheel_projection import projection
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "https://github.com/stanimirivanov/kryvola-ml"
@@ -65,6 +67,19 @@ def version(source):
     return "0.1.0.dev0+g" + source
 
 
+def dependencies(source, spec):
+    return [
+        {"uri": "git+" + REPOSITORY, "digest": {"gitCommit": source}},
+        {"uri": "urn:kryvola:spec-bundle", "digest": {"sha256": spec["manifest_sha256"]}},
+        {"uri": "uv.lock", "digest": {"sha256": sha(ROOT / "uv.lock")}},
+        {
+            "uri": "urn:kryvola:ml-fixture",
+            "digest": {"sha256": sha(ROOT / "fixtures/fhe-q1/manifest.json")},
+        },
+        {"uri": "urn:kryvola:native-bundle", "digest": {"sha256": spec["native_manifest_sha256"]}},
+    ]
+
+
 def validate(folder, source):
     expected_version = version(source)
     wheel = f"kryvola_ml-{expected_version}-py3-none-any.whl"
@@ -72,7 +87,15 @@ def validate(folder, source):
     manifest = read(folder / "manifest.json")
     if (
         set(manifest)
-        != {"schema_version", "source", "version", "distribution", "production_ready", "subjects"}
+        != {
+            "schema_version",
+            "source",
+            "spec",
+            "version",
+            "distribution",
+            "production_ready",
+            "subjects",
+        }
         or manifest["schema_version"] != "ml-publication-v1"
         or manifest["source"] != source
         or manifest["version"] != expected_version
@@ -88,6 +111,9 @@ def validate(folder, source):
     for name, digest in manifest["subjects"].items():
         if not isinstance(digest, str) or sha(folder / name) != digest:
             raise ValueError("RELEASE_SUBJECT_MISMATCH")
+    spec = projection(folder / wheel)
+    if manifest["spec"] != spec or sha(folder / "uv.lock") != sha(ROOT / "uv.lock"):
+        raise ValueError("RELEASE_PROJECTION_MISMATCH")
     with ZipFile(folder / wheel) as archive:
         entry = archive.getinfo(f"kryvola_ml-{expected_version}.dist-info/METADATA")
         if entry.file_size > 65536:
@@ -100,6 +126,8 @@ def validate(folder, source):
         provenance["_type"] != "https://in-toto.io/Statement/v1"
         or provenance["predicateType"] != "https://slsa.dev/provenance/v1"
         or provenance["subject"] != [{"name": wheel, "digest": {"sha256": sha(folder / wheel)}}]
+        or provenance["predicate"]["buildDefinition"].get("resolvedDependencies")
+        != dependencies(source, spec)
         or provenance["predicate"]["buildDefinition"]["externalParameters"]
         != {"repository": REPOSITORY, "ref": source, "version": expected_version}
     ):
@@ -113,7 +141,6 @@ def build():
     if git("status", "--porcelain") or os.environ.get("GITHUB_SHA", source) != source:
         raise ValueError("CLEAN_PINNED_SOURCE_REQUIRED")
     OUTPUT.mkdir(parents=True, exist_ok=False)
-    lock = read(ROOT / "spec.lock.json")
     run(sys.executable, ROOT / "tools/architecture.py")
     env = {**os.environ, "SOURCE_DATE_EPOCH": git("show", "-s", "--format=%ct", "HEAD")}
     with TemporaryDirectory() as temporary:
@@ -156,6 +183,7 @@ def build():
             raise ValueError("NON_REPRODUCIBLE_WHEEL")
         wheel = OUTPUT / wheels[0].name
         shutil.copyfile(wheels[0], wheel)
+    spec = projection(wheel)
     run(sys.executable, ROOT / "tools/check_wheel.py", "--wheel", wheel)
     for name in ("LICENSE", "uv.lock"):
         shutil.copyfile(ROOT / name, OUTPUT / name)
@@ -180,22 +208,7 @@ def build():
                         "ref": source,
                         "version": release_version,
                     },
-                    "resolvedDependencies": [
-                        {"uri": "git+" + REPOSITORY, "digest": {"gitCommit": source}},
-                        {
-                            "uri": "urn:kryvola:spec-bundle",
-                            "digest": {"sha256": lock["manifest_sha256"]},
-                        },
-                        {"uri": "uv.lock", "digest": {"sha256": sha(ROOT / "uv.lock")}},
-                        {
-                            "uri": "urn:kryvola:ml-fixture",
-                            "digest": {"sha256": sha(ROOT / "fixtures/fhe-q1/manifest.json")},
-                        },
-                        {
-                            "uri": "urn:kryvola:native-bundle",
-                            "digest": {"sha256": sha(ROOT / "src/kryvola_ml/_wire/manifest.json")},
-                        },
-                    ],
+                    "resolvedDependencies": dependencies(source, spec),
                 },
                 "runDetails": {
                     "builder": {"id": os.environ.get("GITHUB_WORKFLOW_REF", "LOCAL_QUALIFICATION")},
@@ -214,6 +227,7 @@ def build():
         OUTPUT / "manifest.json",
         {
             "schema_version": "ml-publication-v1",
+            "spec": spec,
             "source": source,
             "version": release_version,
             "distribution": "EXPERIMENTAL_BASELINE_ONLY",
