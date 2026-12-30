@@ -172,12 +172,13 @@ def package_evidence(locked, local=None):
 
 
 class Stack:
-    def __init__(self, project, *, root=None, candidate=None):
+    def __init__(self, project, *, root=None, candidate=None, development=None):
         if not re.fullmatch(r"kryvola-m1-[a-f0-9]{12}", project):
             raise ValueError("M1_PROJECT_REJECTED")
         self.project, self.token = project, secrets.token_hex(24)
         self.folder = (root or ROOT / "build/m1-runs") / project
         self.candidate = candidate
+        self.development = development
         self.packages = assets.OUTPUT if candidate is None else candidate
         self.local: m1_candidate.LocalCandidate | None = None
         self.locked: dict
@@ -231,7 +232,7 @@ class Stack:
             assets.verify(self.locked)
             package_images = m1_images.prepare(self.locked)
         else:
-            self.local = m1_candidate.load(self.candidate)
+            self.local = m1_candidate.load(self.candidate, development=self.development)
             package_images = m1_images.package_images(
                 self.locked["services"], self.packages, self.local.image
             )

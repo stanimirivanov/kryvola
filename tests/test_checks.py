@@ -72,10 +72,26 @@ class CheckSelectionTests(unittest.TestCase):
             git("mv", "fabric/old.sql", "README.md")
             (root / "ml").mkdir()
             (root / "ml/new.py").touch()
+            settings = root / ".codex/agents/pstack-poteto-agent.toml"
+            settings.parent.mkdir(parents=True)
+            settings.touch()
             paths = checks.changed_paths(root, base, worktree=True)
             self.assertEqual(set(paths), {"fabric/old.sql", "README.md", "ml/new.py"})
             self.assertEqual(
                 set(checks.select(paths)), {"entrypoint", "fabric", "ml", "platform"}
+            )
+            for name in (".codex/other.py", ".codex/agents/extra.toml"):
+                path = root / name
+                path.touch()
+                self.assertEqual(
+                    checks.select(checks.changed_paths(root, base, worktree=True)),
+                    checks.ALL,
+                )
+                path.unlink()
+            git("add", ".codex")
+            self.assertIn(
+                settings.relative_to(root).as_posix(),
+                checks.changed_paths(root, base, worktree=True),
             )
             self.assertIsNone(checks.changed_paths(root, "missing-ref", worktree=True))
 

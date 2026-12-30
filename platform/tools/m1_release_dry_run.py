@@ -116,6 +116,8 @@ def select(run, artifact, raw, run_id, manifest_sha256):
         manifest.get("schema_version") == SCHEMA
         and manifest.get("publisher") == origin
         and candidate.get("source") == run["head_sha"]
+        and "working_sha256" not in candidate
+        and "admission_eligible" not in candidate
         and all(
             value.get("distribution") == "DENY" and value.get("production_ready") is False
             for value in (manifest, candidate)

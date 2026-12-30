@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -72,6 +73,7 @@ def git(*args):
 
 
 def source_identity():
+    require(not (ROOT / ".git/m1-development").exists(), "development snapshot")
     require(not git("status", "--porcelain"), "requires a clean committed source tree")
     source = git("rev-parse", "HEAD")
     require(os.environ.get("GITHUB_SHA", source) == source, "source disagrees with GitHub")
@@ -181,8 +183,8 @@ def verified_image(record):
     return image
 
 
-def load(folder):
-    record = verify(folder)
+def load(folder, *, development=None):
+    record = verify(folder, development)
     return LocalCandidate(
         source=record["source"],
         manifest_sha256=sha(folder / "candidate.json"),
@@ -193,13 +195,19 @@ def load(folder):
     )
 
 
-def run_builder(role, path, scratch):
-    component = ROOT / role
+def run_builder(role, path, scratch, root):
+    component = root / role
     module, function, installer = BUILDERS[role]
     uv = ["uv", "run", "--locked"]
     if role == "fabric":
         uv += ["--extra", "conformance"]
     env = os.environ | {"TMPDIR": str(scratch), "CARGO_BUILD_JOBS": "2"}
+    cached = ROOT / role / "build/release-tools/syft"
+    if root != ROOT and cached.is_file():
+        # Package builders verify this tool against their pinned executable digest.
+        target = component / "build/release-tools/syft"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cached, target)
     if not (component / "build/release-tools/syft").is_file():
         subprocess.run([*uv, "python", *installer], cwd=component, env=env, check=True, timeout=300)
     build_dir = [str(NATIVE_BUILD)] if role == "engines" else []
@@ -227,27 +235,35 @@ def run_builder(role, path, scratch):
     )
 
 
-def build(inputs):
+def build(inputs, *, root=None):
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with (OUTPUT.parent / "m1-candidate.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        return build_locked(inputs)
+        return build_locked(inputs, root)
 
 
-def build_locked(inputs):
+def build_locked(inputs, root):
     destination = OUTPUT / inputs["source"]
     if destination.exists():
+        verify(destination, inputs)
         return destination
-    subprocess.run(["python3", ROOT / "tools/contracts.py"], check=True, timeout=30)
+    subprocess.run(["python3", (root or ROOT) / "tools/contracts.py"], check=True, timeout=30)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=OUTPUT) as temporary:
         work = Path(temporary)
         candidate, scratch = work / "out", work / "scratch"
         candidate.mkdir()
         scratch.mkdir()
         for role in BUILDERS:
-            run_builder(role, candidate / role, scratch)
+            run_builder(role, candidate / role, scratch, root or ROOT)
         record = compose(candidate, inputs)
-        require(source_identity() == inputs, "source changed during build")
+        if root is None:
+            require(source_identity() == inputs, "source changed during build")
+        else:
+            require(inputs["admission_eligible"] is False, "development only")
+            require(
+                not subprocess.check_output(["git", "status", "--porcelain"], cwd=root, timeout=30),
+                "snapshot changed during build",
+            )
         raw = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
         (candidate / "candidate.json").write_text(raw)
         subprocess.run(
