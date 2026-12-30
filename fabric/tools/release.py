@@ -106,13 +106,26 @@ def validate(folder, source):
     return manifest
 
 
+def projection():
+    """Only current builds use checkout projections. Historical signatures stand alone."""
+    try:
+        raw = subprocess.check_output(
+            [sys.executable, ROOT.parent / "tools/contracts.py", "--identity", "fabric"],
+            stderr=subprocess.PIPE,
+            timeout=30,
+        )
+    except subprocess.CalledProcessError as error:
+        raise ValueError("FABRIC_PROJECTION_MISMATCH") from error
+    return json.loads(raw, object_pairs_hook=pairs)
+
+
 def build():
     source = git("rev-parse", "HEAD")
     release_version = version(source)
     if git("status", "--porcelain") or os.environ.get("GITHUB_SHA", source) != source:
         raise ValueError("CLEAN_PINNED_SOURCE_REQUIRED")
     OUTPUT.mkdir(parents=True, exist_ok=False)
-    lock = read(ROOT / "spec.lock.json")
+    lock = projection()
     env = {**os.environ, "SOURCE_DATE_EPOCH": git("show", "-s", "--format=%ct", "HEAD")}
     with TemporaryDirectory() as temporary:
         wheels = []
@@ -183,6 +196,10 @@ def build():
                         {
                             "uri": "urn:kryvola:spec-bundle",
                             "digest": {"sha256": lock["manifest_sha256"]},
+                        },
+                        {
+                            "uri": "urn:kryvola:native-bundle",
+                            "digest": {"sha256": lock["native_manifest_sha256"]},
                         },
                         {"uri": "uv.lock", "digest": {"sha256": sha(ROOT / "uv.lock")}},
                     ],

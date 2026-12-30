@@ -2,6 +2,7 @@
 
 import copy
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -117,6 +118,31 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(release, "git", side_effect=[SOURCE, " M pyproject.toml"]):
             with self.assertRaisesRegex(ValueError, "CLEAN_PINNED_SOURCE_REQUIRED"):
                 release.build()
+
+
+class CurrentProjectionTests(unittest.TestCase):
+    def test_build_identity_requires_staged_files_even_with_valid_archival_lock(self):
+        import shutil
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tool = root / "tools/contracts.py"
+            tool.parent.mkdir()
+            shutil.copyfile(release.ROOT.parent / "tools/contracts.py", tool)
+            for bundle in ("generated", "bindings"):
+                shutil.copytree(release.ROOT.parent / "spec" / bundle, root / "spec" / bundle)
+            component = root / "fabric"
+            component.mkdir()
+            shutil.copyfile(release.ROOT / "spec.lock.json", component / "spec.lock.json")
+            with patch.object(release, "ROOT", component):
+                with self.assertRaises(ValueError):
+                    release.projection()
+                subprocess.run([sys.executable, tool, "--write", "fabric"], check=True)
+                identity = release.projection()
+                self.assertEqual(identity["schema_version"], "kryvola-projection-v1")
+                (component / "src/kryvola_fabric/_spec/descriptor.bin").write_bytes(b"stale")
+                with self.assertRaises(ValueError):
+                    release.projection()
 
 
 if __name__ == "__main__":
