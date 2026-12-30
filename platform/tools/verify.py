@@ -27,7 +27,8 @@ def main() -> None:
     run(sys.executable, "tools/architecture.py")
     run(sys.executable, "tools/integration.py", "check")
     run(sys.executable, "tools/m1.py", "check")
-    run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_m1_qualify.py")
+    for suite in ("test_m1_candidate.py", "test_m1_dev.py", "test_m1_qualify.py"):
+        run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", suite)
     run(
         sys.executable,
         "-m",

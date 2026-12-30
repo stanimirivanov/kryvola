@@ -105,3 +105,10 @@ class ReleaseDryRunTests(unittest.TestCase):
         ):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "dispatch origin"):
                 dry_run.check_dispatch(env | {key: "unexpected"})
+
+    def test_rejects_development_even_with_matching_run_identity(self):
+        for marker in ({"admission_eligible": False}, {"working_sha256": "b" * 64}):
+            self.manifest["candidate"] = self.candidate | marker
+            artifact, raw, digest = self.packet()
+            with self.assertRaisesRegex(ValueError, "manifest identity or policy"):
+                dry_run.select(self.run_metadata, artifact, raw, 123, digest)

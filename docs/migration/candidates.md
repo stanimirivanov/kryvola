@@ -22,8 +22,19 @@ published-asset verifier continues to require the original signed evidence.
 
 ## Run encrypted inference locally
 
-Run `./kryvola dev infer` from the clean checkout. It builds or verifies the
-candidate for the current revision, starts the existing isolated Compose roles,
+Run `./kryvola dev infer` while editing. No commit or staging is required.
+The builders see a temporary Git snapshot of working files in the five
+components and root tools, plus the launcher and ignore rules. New non-ignored
+source files with extensions listed in `platform/tools/m1_dev.py` are included.
+Keep private inputs out of the source tree. Symlinks in selected inputs fail
+closed. If inputs change while building or running, rerun the command.
+
+The development source ID identifies this snapshot, not an upstream revision.
+The report includes `working_sha256` and `admission_eligible: false`. Unchanged
+inputs reuse the verified package set. For qualification and release dry runs,
+use a clean committed checkout and its separate candidate.
+
+The command starts the existing isolated Compose roles
 and runs one real owner-to-owner encrypted request against the frozen reference.
 Use `./kryvola dev infer --warm` to run a second request on the same service
 processes and verify that the durable execution and disclosure evidence differs.

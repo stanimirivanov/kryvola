@@ -200,6 +200,13 @@ def git(root, *args):
     )
 
 
+LOCAL_SETTINGS = {
+    b".codex/agents/pstack-poteto-agent.toml",
+    b".codex/agents/pstack-comment-sicko.toml",
+    b".codex/pstack-for-codex-agent-receipt.json",
+}
+
+
 def changed_paths(root, base, *, worktree=False):
     if not base:
         return None
@@ -223,7 +230,8 @@ def changed_paths(root, base, *, worktree=False):
             "--",
         )
         if worktree:
-            raw += git(root, "ls-files", "--others", "--exclude-standard", "-z")
+            others = git(root, "ls-files", "--others", "--exclude-standard", "-z")
+            raw += b"\0".join(p for p in others.split(b"\0") if p not in LOCAL_SETTINGS)
     except (OSError, subprocess.SubprocessError):
         return None
     return tuple(os.fsdecode(path) for path in raw.split(b"\0") if path)

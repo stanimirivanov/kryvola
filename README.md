@@ -28,7 +28,7 @@ changes and generated outputs together.
 
 `./kryvola candidate` assembles a local development candidate from a clean
 committed tree using the existing package builders. `./kryvola dev infer` runs
-real owner-to-owner inference and cleans up the fixture. See
+real owner-to-owner inference from working edits and cleans up the fixture. See
 [local candidates](docs/migration/candidates.md) and
 [M1 qualification](docs/migration/qualification.md).
 The [coordinated release dry run](docs/migration/release-dry-run.md) binds
