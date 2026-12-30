@@ -14,6 +14,7 @@ SOURCE = "a" * 40
 def candidate(folder):
     contents = {name: b"public fixture" for name in m1.CPU_FILES}
     m1.archive(folder / "cpu-runtime.tar", contents)
+    m1.archive(folder / "contracts.tar", m1.contract_files())
     (folder / "kryvola_owner-0.1.0.dev2-cp314-cp314-linux_x86_64.whl").write_bytes(b"owner fixture")
     for name, source in m1.INPUTS.items():
         (folder / name).write_bytes((m1.ROOT / source).read_bytes())
@@ -173,3 +174,85 @@ class ImageReproductionTests(unittest.TestCase):
                     (root / name).stat().st_mode & 0o777,
                     0o755 if name.startswith("kryvola-cpu-") else 0o644,
                 )
+
+
+class ProjectionTests(unittest.TestCase):
+    def test_packaged_contracts_replace_archival_lock_in_current_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest = candidate(folder)
+            self.assertNotIn("spec.lock.json", manifest["subjects"])
+            self.assertIn("contracts.tar", manifest["subjects"])
+            files = m1.unpack(folder / "contracts.tar", m1.contract_files().keys(), 16 << 20)
+            self.assertEqual(files, m1.contract_files())
+            spec = manifest["spec"]
+            self.assertEqual(spec["schema_version"], "kryvola-projection-v1")
+            for name, key in (("spec", "manifest_sha256"), ("native", "native_manifest_sha256")):
+                self.assertEqual(spec[key], m1.sha(m1.ROOT / "contracts" / name / "manifest.json"))
+            self.assertEqual(m1.validate(folder, SOURCE), manifest)
+
+    def test_rehashed_archival_claim_is_not_current(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            manifest = candidate(folder)
+            stale = release.read(m1.ROOT / "spec.lock.json")
+            manifest["spec"] = stale
+            provenance = release.read(folder / "provenance.json")
+            provenance["predicate"]["buildDefinition"]["externalParameters"]["spec"] = stale
+            release.write(folder / "provenance.json", provenance)
+            manifest["subjects"]["provenance.json"] = m1.sha(folder / "provenance.json")
+            release.write(folder / "manifest.json", manifest)
+            with self.assertRaises(ValueError):
+                m1.validate(folder, SOURCE)
+
+    def test_sealing_checks_packaged_bytes_including_the_native_projection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            candidate(folder)
+            files = m1.contract_files()
+            for name in ("spec/extra.json", "native/descriptor.bin", "spec/manifest.json"):
+                with self.subTest(name=name):
+                    m1.archive(folder / "contracts.tar", files | {name: b"changed"})
+                    with self.assertRaises(ValueError):
+                        m1.seal(folder, SOURCE, "CANDIDATE")
+
+    def test_installed_projection_after_additive_change(self):
+        import shutil
+        import subprocess
+        import sys
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            engine = root / "engines"
+            tool = root / "tools/contracts.py"
+            tool.parent.mkdir()
+            shutil.copyfile(m1.ROOT.parent / "tools/contracts.py", tool)
+            for bundle in ("generated", "bindings"):
+                shutil.copytree(m1.ROOT.parent / "spec" / bundle, root / "spec" / bundle)
+            generated = root / "spec/generated"
+            added = generated / "extra.schema.json"
+            added.write_bytes(b"{}")
+            index = generated / "manifest.json"
+            manifest = release.read(index)
+            manifest["files"][added.name] = m1.sha(added)
+            release.write(index, manifest)
+            native = root / "spec/bindings/manifest.json"
+            bindings = release.read(native)
+            for path in (added, index):
+                bindings["sources"]["generated/" + path.name] = m1.sha(path)
+            release.write(native, bindings)
+            subprocess.run([sys.executable, tool, "--write", "engines"], check=True, timeout=30)
+            for source in m1.INPUTS.values():
+                target = engine / source
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(m1.ROOT / source, target)
+            folder = root / "candidate"
+            folder.mkdir()
+            with patch.object(m1, "ROOT", engine):
+                sealed = candidate(folder)
+                self.assertEqual(m1.validate(folder, SOURCE), sealed)
+                self.assertEqual(sealed["spec"]["manifest_sha256"], m1.sha(index))
+                self.assertEqual(sealed["spec"]["native_manifest_sha256"], m1.sha(native))
+                packaged = m1.unpack(folder / "contracts.tar", set(m1.contract_files()), 16 << 20)
+                self.assertEqual(packaged["spec/" + added.name], added.read_bytes())

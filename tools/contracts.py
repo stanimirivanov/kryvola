@@ -98,8 +98,13 @@ def project(root, components, *, write):
     generated = verified_bundle(spec / "generated")
     bindings = verified_bundle(spec / "bindings")
     native = json.loads(bindings["manifest.json"])
+    version = json.loads(generated["manifest.json"])["contract_version"]
+    if native["contract_version"] != version:
+        raise ValueError("Native bindings do not match the generated contract version")
     if {
-        name: digest for name, digest in native["sources"].items() if name.startswith("generated/")
+        name: digest
+        for name, digest in native["sources"].items()
+        if name.startswith("generated/")
     } != {f"generated/{name}": digest for name, digest in digests(generated).items()}:
         raise ValueError("Native bindings do not match the generated Spec input")
     runtime = {name: bindings[name] for name in ("descriptor.bin", "schemas.json")}
@@ -112,21 +117,37 @@ def project(root, components, *, write):
     contents = {"generated": generated, "bindings": bindings, "runtime": runtime}
     for component in components:
         for location, source in LOCATIONS[component].items():
-            update_projection(root / component / location, contents[source], write=write)
+            update_projection(
+                root / component / location, contents[source], write=write
+            )
+    return {
+        "schema_version": "kryvola-projection-v1",
+        "contract_version": version,
+        "manifest_sha256": hashlib.sha256(generated["manifest.json"]).hexdigest(),
+        "native_manifest_sha256": hashlib.sha256(bindings["manifest.json"]).hexdigest(),
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="Refresh generated copies in place")
+    parser.add_argument(
+        "--identity", action="store_true", help="Print verified contract identity"
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="Refresh generated copies in place"
+    )
     parser.add_argument("components", nargs="*", metavar="COMPONENT")
     args = parser.parse_args()
     components = args.components or LOCATIONS
     if set(components) - LOCATIONS.keys():
         parser.error("Unknown contract consumer")
     try:
-        project(ROOT, components, write=args.write)
+        identity = project(ROOT, components, write=args.write)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f"{error}\nRun ./kryvola contracts to regenerate the inputs.\n")
+    if args.identity:
+        print(json.dumps(identity, sort_keys=True))
+        return
     print(
         "Same-checkout contract projections verified"
         if not args.write

@@ -49,3 +49,67 @@ class ContractProjectionTests(unittest.TestCase):
                 verified_bundle(source)
             (source / name).write_bytes(raw)
             self.assertEqual(verified_bundle(source)[name], raw)
+
+
+class ProjectionIdentityTests(unittest.TestCase):
+    def setUp(self):
+        import shutil
+
+        from tools import contracts
+
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for folder in ("spec/generated", "spec/bindings"):
+            shutil.copytree(contracts.ROOT / folder, self.root / folder)
+        self.generated = self.root / "spec/generated"
+        self.native = self.root / "spec/bindings"
+        self.package = self.root / "engines/contracts"
+
+    def stage(self, write=True):
+        from tools import contracts
+
+        return contracts.project(self.root, ["engines"], write=write)
+
+    def test_identity_follows_added_file_and_exact_manifest_bytes(self):
+        before = self.stage()
+        self.assertEqual(self.stage(False), before)
+        new = self.generated / "added.json"
+        new.write_bytes(b"{}")
+        manifest = self.generated / "manifest.json"
+        value = json.loads(manifest.read_bytes())
+        value["files"][new.name] = hashlib.sha256(new.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps(value))
+        with self.assertRaisesRegex(ValueError, "Native bindings"):
+            self.stage()
+        bindings = self.native / "manifest.json"
+        value = json.loads(bindings.read_bytes())
+        for path in (manifest, new):
+            value["sources"]["generated/" + path.name] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+        bindings.write_text(json.dumps(value))
+        with self.assertRaisesRegex(ValueError, "stale projection"):
+            self.stage(False)
+        after = self.stage()
+        self.assertNotEqual(before, after)
+        self.assertEqual(after, self.stage(False))
+        self.assertEqual((self.package / "spec/added.json").read_bytes(), b"{}")
+        for path, key in (
+            ("spec", "manifest_sha256"),
+            ("native", "native_manifest_sha256"),
+        ):
+            raw = (self.package / path / "manifest.json").read_bytes()
+            self.assertEqual(after[key], hashlib.sha256(raw).hexdigest())
+            self.assertNotEqual(before[key], after[key])
+
+    def test_extra_or_swapped_input_is_never_an_identity(self):
+        self.stage()
+        extra = self.package / "spec/extra.json"
+        extra.write_bytes(b"{}")
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            self.stage(False)
+        extra.unlink()
+        (self.package / "native/manifest.json").write_bytes(
+            (self.generated / "manifest.json").read_bytes()
+        )
+        with self.assertRaisesRegex(ValueError, "stale projection"):
+            self.stage(False)
