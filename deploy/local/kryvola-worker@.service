@@ -10,6 +10,7 @@ RootDirectory=/var/lib/kryvola-workers/%i
 MountAPIVFS=yes
 BindReadOnlyPaths=/run/kryvola-ipc/%i:/ipc
 TemporaryFileSystem=/scratch:rw,nosuid,nodev,noexec,size=128M,mode=1777
+TemporaryFileSystem=/dev/shm:ro,nosuid,nodev,noexec,size=4K,mode=000
 ReadWritePaths=/scratch
 WorkingDirectory=/scratch
 ExecStart=/worker
@@ -45,7 +46,7 @@ LockPersonality=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
-InaccessiblePaths=-/tmp -/var/tmp -/dev/shm -/dev/mqueue
+InaccessiblePaths=-/tmp -/var/tmp -/dev/mqueue
 StandardInput=null
 StandardOutput=null
 StandardError=null

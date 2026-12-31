@@ -19,6 +19,7 @@ fn template_must_keep_external_runtime_bounds() {
         "ProtectSystem=strict",
         "RestrictAddressFamilies=AF_UNIX",
         "LimitCORE=0",
+        "TemporaryFileSystem=/dev/shm:ro,nosuid,nodev,noexec,size=4K,mode=000",
     ] {
         assert!(TEMPLATE.lines().any(|line| line == required), "{required}");
     }
