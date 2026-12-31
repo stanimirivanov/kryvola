@@ -61,3 +61,18 @@ shortint, software-prng and zk-pok resolved on Linux. Only the evaluator's
 test graph includes owner crypto. Keep those reference workspaces separate
 until the corresponding callers move. Recheck each graph from its directory
 with `cargo tree --locked -e normal,build --prefix none --format '{p}|{f}'`.
+
+## Historical foundation checks
+
+Run `cargo run --locked -p xtask -- foundation` to validate the pinned
+[M0 records](../../crates/xtask/m0.json) offline. The command checks the
+ratified nonproduction subject, approval and verification records, all
+ten composition subjects, the disabled release fixtures and Platform's
+earlier detached input pins. It reports the original Spec revision and run
+for canonical and native cross-language results. No identities are
+reauthenticated and no acceptance, distribution or deployment is granted.
+
+Keep all successor dispositions in the command's report. The original
+cross-language results and fake-only composition are historical evidence.
+Rust contract inventory checks and the independent state oracle cover the
+current checkout. Preserve the reference suites until their planned retirement.
