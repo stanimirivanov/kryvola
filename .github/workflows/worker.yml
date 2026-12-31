@@ -46,4 +46,6 @@ jobs:
       - name: Require observed kernel limits and isolated IPC
         run: timeout 60 cargo test --locked -p kryvola-worker --test service isolated_service -- --ignored --nocapture
       - if: failure()
-        run: sudo systemctl status kryvola-worker@qualify.service --no-pager
+        run: |
+          sudo find /var/lib/kryvola-workers/qualify -xdev -maxdepth 4 -printf "%m %y %p\n"
+          sudo systemctl status kryvola-worker@qualify.service --no-pager
