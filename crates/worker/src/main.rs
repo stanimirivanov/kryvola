@@ -48,6 +48,10 @@ fn require(condition: bool) -> io::Result<()> {
     }
 }
 
+fn empty_directory(path: &Path) -> io::Result<bool> {
+    Ok(fs::symlink_metadata(path)?.is_dir() && fs::read_dir(path)?.next().is_none())
+}
+
 fn check_files(code: &mut u8) -> io::Result<()> {
     // Enumerate the descriptor for this directory only while readdir is active.
     let mut fds = Vec::new();
@@ -81,13 +85,18 @@ fn check_files(code: &mut u8) -> io::Result<()> {
                 && matches!(fs::read_dir("/root"),Err(e) if e.kind()==io::ErrorKind::PermissionDenied),
         )?;
     }
+    // systemd may create /usr when setting up the read-only root.
+    if entries.iter().any(|entry| entry == "usr") {
+        *code = 47;
+        require(empty_directory(Path::new("/usr"))?)?;
+    }
     *code = 33;
     require(isolated(
         &fds,
         &entries
             .iter()
             .map(String::as_str)
-            .filter(|name| *name != "root")
+            .filter(|name| !matches!(*name, "root" | "usr"))
             .collect::<Vec<_>>(),
     ))?;
     *code = 34;
@@ -223,6 +232,18 @@ mod tests {
                 assert!(!limits(values));
             }
         }
+    }
+
+    #[test]
+    fn only_empty_system_directory_is_allowed() {
+        let path = std::env::temp_dir().join(format!("worker-usr-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        assert!(empty_directory(&path).unwrap());
+        std::os::unix::fs::symlink("/", path.join("link")).unwrap();
+        assert!(!empty_directory(&path).unwrap());
+        assert!(!empty_directory(&path.join("link")).unwrap());
+        fs::remove_file(path.join("link")).unwrap();
+        fs::remove_dir(path).unwrap();
     }
 
     #[test]
