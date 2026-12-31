@@ -305,6 +305,11 @@ class ProductWorkspaceTests(unittest.TestCase):
         ):
             subprocess.run(["cargo", *args], cwd=checks.ROOT, check=True, timeout=600)
 
+    def test_protocol_runs_with_spec(self):
+        self.assertEqual(
+            checks.select(["crates/protocol/src/lib.rs"]), ("entrypoint", "spec")
+        )
+
     def test_product_inputs_run_entrypoint(self):
         for path in ("Cargo.toml", "Cargo.lock", "crates/xtask/src/main.rs"):
             self.assertEqual(checks.select([path]), ("entrypoint",))
