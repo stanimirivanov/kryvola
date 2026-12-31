@@ -1,0 +1,117 @@
+//! Frozen v3 approval representation. Signature validity alone grants no authority.
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
+use ring::signature::{ED25519, UnparsedPublicKey};
+use serde_json::Value;
+use std::sync::LazyLock;
+
+pub const APPROVAL: &str =
+    include_str!("../../../spec/generated/canonical/v3/approval.schema.json");
+pub const SIGNATURE: &str =
+    include_str!("../../../spec/generated/canonical/v3/signature.schema.json");
+pub const REGISTER: &str =
+    include_str!("../../../spec/generated/runtime/RegisterComputeApprovalRequest.schema.json");
+
+fn schema(source: &str) -> jsonschema::Validator {
+    jsonschema::validator_for(&serde_json::from_str(source).expect("embedded schema"))
+        .expect("valid contract")
+}
+
+static APPROVAL_SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| schema(APPROVAL));
+static SIGNATURE_SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| schema(SIGNATURE));
+static REGISTER_SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| schema(REGISTER));
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Error {
+    Format,
+    Scope,
+    Digest,
+    Signature,
+}
+
+pub struct Representation {
+    pub payload: Vec<u8>,
+    pub preimage: Vec<u8>,
+    pub digest: String,
+}
+
+fn canonical(value: &Value) -> Result<Vec<u8>, Error> {
+    let mut sorted = value.clone();
+    sorted.sort_all_objects();
+    serde_json::to_vec(&sorted).map_err(|_| Error::Format)
+}
+
+fn parse(bytes: &[u8], validator: &jsonschema::Validator) -> Result<Value, Error> {
+    let value = serde_json::from_slice(bytes).map_err(|_| Error::Format)?;
+    if !validator.is_valid(&value) || canonical(&value)? != bytes {
+        return Err(Error::Format);
+    }
+    Ok(value)
+}
+
+fn string(value: &Value) -> Result<&str, Error> {
+    value.as_str().ok_or(Error::Format)
+}
+
+fn decode(value: &Value) -> Result<Vec<u8>, Error> {
+    B64.decode(string(value)?).map_err(|_| Error::Format)
+}
+
+fn number(value: &Value) -> Result<u64, Error> {
+    string(value)?.parse().map_err(|_| Error::Format)
+}
+
+/// Verify only the signed approval in a canonicalized registration projection.
+/// The caller supplies the expected tenant and trusted signer key. Plan, consent,
+/// key policy, current time and purpose still require independent admission.
+pub fn verify_approval(wire: &[u8], tenant: &str, key: &[u8]) -> Result<Representation, Error> {
+    if wire.len() > 1 << 20 {
+        return Err(Error::Format);
+    }
+    let request = parse(wire, &REGISTER_SCHEMA)?;
+    let payload = decode(&request["approval_base64url"])?;
+    let approval = parse(&payload, &APPROVAL_SCHEMA)?;
+    if number(&approval["valid_from_unix_ms"])? >= number(&approval["expires_unix_ms"])? {
+        return Err(Error::Format);
+    }
+    if approval["tenant_scope"] != tenant
+        || request["plan_ref"]["tenant_scope"] != tenant
+        || request["plan_ref"]["plan_digest"] != approval["plan_digest"]
+    {
+        return Err(Error::Scope);
+    }
+    let mut header = parse(&decode(&request["signature_base64url"])?, &SIGNATURE_SCHEMA)?;
+    if header["payload_kind"] != "approval" {
+        return Err(Error::Format);
+    }
+    let digest = blake3::Hasher::new()
+        .update(b"kryvola/approval/v3\0")
+        .update(&payload)
+        .finalize()
+        .to_hex()
+        .to_string();
+    if header["payload_digest"] != digest || request["approval_digest"] != digest {
+        return Err(Error::Digest);
+    }
+    let signature = decode(
+        &header
+            .as_object_mut()
+            .and_then(|h| h.remove("signature"))
+            .ok_or(Error::Format)?,
+    )?;
+    let mut preimage = b"kryvola/signature/approval/v3\0".to_vec();
+    for bytes in [&canonical(&header)?, &payload] {
+        preimage.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+        preimage.extend_from_slice(bytes);
+    }
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(&preimage, &signature)
+        .map_err(|_| Error::Signature)?;
+    Ok(Representation {
+        payload,
+        preimage,
+        digest,
+    })
+}
+
+#[cfg(test)]
+mod reference;

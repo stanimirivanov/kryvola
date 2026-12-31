@@ -44,16 +44,22 @@ fn check_role(role: &str) -> Result<(), &'static str> {
     if rows(&graph).next().map(package).transpose()?.map(|p| p.0) != Some(role) {
         return Err("missing role root");
     }
+    let mut resolved = std::collections::BTreeSet::new();
     for row in rows(&graph) {
         let (name, features) = package(row)?;
         if !owner(role) && owner(name) {
             return Err("owner dependency outside owner role");
         }
-        // The initial product workspace has no feature grants. Review additions
-        // per role and package when moving each caller into this workspace.
         if !features.is_empty() {
-            return Err("unapproved role features");
+            resolved.insert(row.trim_end_matches(" (*)"));
         }
+    }
+    let approved = match role {
+        "kryvola-protocol" => include_str!("../protocol.features"),
+        _ => "",
+    };
+    if resolved != approved.lines().collect() {
+        return Err("unapproved role features");
     }
     Ok(())
 }

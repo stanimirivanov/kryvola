@@ -1,0 +1,20 @@
+[package]
+name = "kryvola-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "=0.22.1"
+blake3 = "=1.8.7"
+jsonschema = { version = "=0.60.1", default-features = false }
+ring = "=0.17.14"
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+hex = "=0.4.3"
