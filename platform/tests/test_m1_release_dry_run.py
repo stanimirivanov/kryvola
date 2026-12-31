@@ -5,6 +5,7 @@ import unittest
 import zipfile
 from copy import deepcopy
 
+from tools import m1_candidate as packages
 from tools import m1_release_dry_run as dry_run
 
 
@@ -27,8 +28,40 @@ class ReleaseDryRunTests(unittest.TestCase):
             "repository": self.repo,
             "head_repository": self.repo,
         }
-        self.candidate = {"source": self.source, "distribution": "DENY", "production_ready": False}
-        self.manifest = {
+        self.candidate: dict = {
+            "source": self.source,
+            "distribution": "DENY",
+            "production_ready": False,
+        }
+        inputs = {path: packages.sha(packages.ROOT / path) for path in packages.INPUTS}
+        spec = packages.projection(inputs)
+        self.claims: dict = {
+            role: {
+                "schema_version": schema,
+                "source": self.source,
+                "production_ready": False,
+                "spec": spec,
+                "subjects": {name: "c" * 64 for name in packages.required_files(role, self.source)},
+            }
+            for role, schema in packages.FORMATS.items()
+        }
+        self.claims["engines"]["distribution"] = "DENY"
+        self.claims["ml"]["distribution"] = "EXPERIMENTAL_BASELINE_ONLY"
+        self.claims["engines"]["subjects"]["kryvola_owner-0.1.whl"] = "c" * 64
+        self.candidate.update(
+            {
+                "schema_version": "kryvola-local-m1-v1",
+                "inputs": inputs,
+                "spec": spec,
+                "components": {
+                    role: dry_run.document_digest(claim) for role, claim in self.claims.items()
+                },
+            }
+        )
+        self.manifest: dict = {
+            "candidate_manifest_sha256": dry_run.document_digest(self.candidate),
+            "component_manifests": self.claims,
+            "subjects": {role: deepcopy(claim["subjects"]) for role, claim in self.claims.items()},
             "schema_version": dry_run.SCHEMA,
             "publisher": dry_run.publisher(123, 2),
             "candidate": self.candidate,
@@ -112,3 +145,39 @@ class ReleaseDryRunTests(unittest.TestCase):
             artifact, raw, digest = self.packet()
             with self.assertRaisesRegex(ValueError, "manifest identity or policy"):
                 dry_run.select(self.run_metadata, artifact, raw, 123, digest)
+
+    def test_selection_rejects_missing_or_swapped_subjects_and_stale_identity(self):
+        for key in ("subjects", "component_manifests", "candidate_manifest_sha256"):
+            with self.subTest(key=key):
+                original = self.manifest.pop(key, None)
+                artifact, raw, digest = self.packet()
+                with self.assertRaises(ValueError):
+                    dry_run.select(self.run_metadata, artifact, raw, 123, digest)
+                self.manifest[key] = original
+
+    def test_selection_rechecks_each_claim_even_with_updated_digests(self):
+        for role in packages.FORMATS:
+            for field, value in (("source", "f" * 40), ("spec", {"revision": self.source})):
+                manifest = deepcopy(self.manifest)
+                claim = manifest["component_manifests"][role]
+                claim[field] = value
+                record = manifest["candidate"]
+                record["components"][role] = dry_run.document_digest(claim)
+                manifest["candidate_manifest_sha256"] = dry_run.document_digest(record)
+                with self.subTest(role=role, field=field), self.assertRaises(ValueError):
+                    dry_run.check_components(manifest)
+            manifest = deepcopy(self.manifest)
+            first = next(iter(manifest["subjects"][role]))
+            manifest["subjects"][role][first] = "d" * 64
+            with self.subTest(role=role), self.assertRaises(ValueError):
+                dry_run.check_components(manifest)
+
+    def test_self_consistent_claims_cannot_reenable_engine_distribution(self):
+        manifest = deepcopy(self.manifest)
+        claim = manifest["component_manifests"]["engines"]
+        claim["distribution"] = "APPROVED"
+        record = manifest["candidate"]
+        record["components"]["engines"] = dry_run.document_digest(claim)
+        manifest["candidate_manifest_sha256"] = dry_run.document_digest(record)
+        with self.assertRaises(ValueError):
+            dry_run.check_components(manifest)

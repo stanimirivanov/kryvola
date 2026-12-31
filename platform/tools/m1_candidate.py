@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,9 +96,11 @@ def read(path):
 def required_files(role, source):
     version = f"0.1.0.dev0+g{source}"
     if role == "engines":
-        return {"cpu-runtime.tar", "image-subject.json"}
+        return {"cpu-runtime.tar", "image-subject.json", "contracts.tar", "provenance.json"}
     if role == "fabric":
         return {
+            "projection.json",
+            "provenance.json",
             f"runtime-{source}.tar",
             f"owner-{source}.tar",
             f"kryvola_fabric_ray-{version}-py3-none-any.whl",
@@ -106,12 +109,47 @@ def required_files(role, source):
             "ray.lock",
             "workflow.lock",
         }
-    return {f"kryvola_ml-{version}-py3-none-any.whl", "uv.lock"}
+    return {f"kryvola_ml-{version}-py3-none-any.whl", "uv.lock", "provenance.json"}
+
+
+def check_installed(role, path, source):
+    # Reuse the package owner's offline validator on every admission, including cache hits.
+    # Run in the component directory so no sibling implementation enters Platform.
+    module = BUILDERS[role][0]
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import importlib, pathlib, sys; "
+                "module = importlib.import_module(sys.argv[1]); "
+                "module.validate(pathlib.Path(sys.argv[2]), sys.argv[3])",
+                module,
+                path.resolve(),
+                source,
+            ],
+            cwd=ROOT / role,
+            timeout=60,
+            check=True,
+            capture_output=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Local candidate installed {role} package mismatch") from error
+
+
+def projection(inputs):
+    return {
+        "schema_version": "kryvola-projection-v1",
+        "contract_version": read(ROOT / "spec/generated/manifest.json")["contract_version"],
+        "manifest_sha256": inputs["spec/generated/manifest.json"],
+        "native_manifest_sha256": inputs["spec/bindings/manifest.json"],
+    }
 
 
 def compose(folder, inputs):
     source = inputs["source"]
     components = {}
+    spec = projection(inputs["inputs"])
     for role, format_id in FORMATS.items():
         path = folder / role
         require(path.is_dir() and not path.is_symlink(), f"role {role} is missing")
@@ -119,6 +157,7 @@ def compose(folder, inputs):
         require(manifest["schema_version"] == format_id, f"role {role} format mismatch")
         require(manifest["source"] == source, f"source mismatch for {role}")
         require(manifest["production_ready"] is False, f"role {role} production flag")
+        require(manifest.get("spec") == spec, f"role {role} projection mismatch")
         subjects = manifest["subjects"]
         require(
             required_files(role, source) <= subjects.keys()
@@ -138,6 +177,7 @@ def compose(folder, inputs):
                 and sha(path / name) == digest,
                 f"subject mismatch for {role}/{name}",
             )
+        check_installed(role, path, source)
         components[role] = sha(path / "manifest.json")
     engine = read(folder / "engines/image-subject.json")
     require(
@@ -153,6 +193,7 @@ def compose(folder, inputs):
         "production_ready": False,
         **inputs,
         "components": components,
+        "spec": spec,
         "engine_config_sha256": engine["config_sha256"],
     }
 

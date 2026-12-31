@@ -96,6 +96,49 @@ def check_artifact(artifact, run):
     )
 
 
+def document_digest(value):
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n"
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def check_components(manifest):
+    from . import m1_candidate as packages
+
+    candidate = manifest["candidate"]
+    inputs = candidate.get("inputs", {})
+    claims = manifest.get("component_manifests", {})
+    subjects = manifest.get("subjects", {})
+    components = candidate.get("components", {})
+    require(
+        manifest.get("candidate_manifest_sha256") == document_digest(candidate)
+        and candidate.get("schema_version") == "kryvola-local-m1-v1"
+        and set(inputs) == set(packages.INPUTS)
+        and set(claims) == set(subjects) == set(components) == set(packages.FORMATS),
+        "candidate inventory",
+    )
+    spec = packages.projection(inputs)
+    require(candidate.get("spec") == spec, "candidate projection")
+    require(
+        claims["engines"].get("distribution") == "DENY"
+        and claims["ml"].get("distribution") == "EXPERIMENTAL_BASELINE_ONLY"
+        and len([n for n in subjects["engines"] if re.fullmatch(r"kryvola_owner-.+\.whl", n)]) == 1,
+        "component policy",
+    )
+    for role, schema in packages.FORMATS.items():
+        claim = claims[role]
+        require(
+            components[role] == document_digest(claim)
+            and claim.get("schema_version") == schema
+            and claim.get("production_ready") is False
+            and claim.get("source") == candidate["source"]
+            and claim.get("spec") == spec
+            and claim.get("subjects") == subjects[role]
+            and packages.required_files(role, candidate["source"]) <= set(subjects[role])
+            and all(re.fullmatch(r"[a-f0-9]{64}", digest) for digest in subjects[role].values()),
+            f"{role} subject or projection mismatch",
+        )
+
+
 def select(run, artifact, raw, run_id, manifest_sha256):
     check_run(run, run_id)
     check_artifact(artifact, run)
@@ -124,6 +167,7 @@ def select(run, artifact, raw, run_id, manifest_sha256):
         ),
         "manifest identity or policy",
     )
+    check_components(manifest)
     return origin | {
         "source": run["head_sha"],
         "artifact_id": artifact["id"],
@@ -147,31 +191,29 @@ def prepare(output):
     candidate.verified_image(record)
     output.mkdir(parents=True, exist_ok=True)
     manifest = output / "coordinated.json"
-    m1_qualify.write(
-        manifest,
-        {
-            "schema_version": SCHEMA,
-            "publisher": publisher(
-                int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"])
-            ),
-            "candidate": record,
-            "candidate_manifest_sha256": local.manifest_sha256,
-            "subjects": {
-                role: candidate.read(folder / role / "manifest.json")["subjects"]
-                for role in candidate.FORMATS
-            },
-            "profile": "CPU_TFHE_LOCAL_DEVELOPMENT",
-            "toolchains": {
-                "platform_python": sys.version.split()[0],
-                "fabric_rustc": subprocess.check_output(
-                    ["rustc", "--version"], cwd=candidate.ROOT / "fabric", text=True, timeout=30
-                ).strip(),
-                "uv": subprocess.check_output(["uv", "--version"], text=True, timeout=10).strip(),
-            },
-            "installed_inference": evidence,
-            **POLICY,
+    claims = {role: candidate.read(folder / role / "manifest.json") for role in candidate.FORMATS}
+    value = {
+        "schema_version": SCHEMA,
+        "publisher": publisher(
+            int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"])
+        ),
+        "candidate": record,
+        "candidate_manifest_sha256": local.manifest_sha256,
+        "component_manifests": claims,
+        "subjects": {role: claim["subjects"] for role, claim in claims.items()},
+        "profile": "CPU_TFHE_LOCAL_DEVELOPMENT",
+        "toolchains": {
+            "platform_python": sys.version.split()[0],
+            "fabric_rustc": subprocess.check_output(
+                ["rustc", "--version"], cwd=candidate.ROOT / "fabric", text=True, timeout=30
+            ).strip(),
+            "uv": subprocess.check_output(["uv", "--version"], text=True, timeout=10).strip(),
         },
-    )
+        "installed_inference": evidence,
+        **POLICY,
+    }
+    check_components(value)
+    m1_qualify.write(manifest, value)
     print(f"Manifest SHA-256 {candidate.sha(manifest)}")
 
 
