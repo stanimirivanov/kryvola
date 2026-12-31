@@ -90,6 +90,14 @@ pub struct Policy {
 }
 
 impl Policy {
+    pub fn plan(&self) -> &Value {
+        &self.plan
+    }
+
+    pub fn approval(&self) -> &Value {
+        &self.approval
+    }
+
     pub fn load(store: &Store, slot: &str) -> Result<Self> {
         validate_slot(slot)?;
         Self::from_bytes(

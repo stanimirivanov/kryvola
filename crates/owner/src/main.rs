@@ -1,6 +1,7 @@
 //! Local owner binary. Only the private codec child handles the native client key.
 mod codec;
 mod custody;
+mod disclosure;
 use std::{
     io::{Read, Write},
     process::{Command, ExitCode, Stdio},
@@ -97,6 +98,18 @@ fn run() -> std::result::Result<(), &'static str> {
             codec::run(op.to_str().ok_or("OWNER_ARGUMENT")?).map_err(|_| "OWNER_CODEC_FAILED")
         }
         [mode] if mode == "self-test" => self_test().map_err(|_| "OWNER_CODEC_FAILED"),
+        [action, root, slot]
+            if matches!(
+                action.to_str(),
+                Some("approve" | "verify-approval" | "revoke-approval")
+            ) =>
+        {
+            disclosure::approval_command(
+                action.to_str().ok_or("OWNER_ARGUMENT")?,
+                root.as_ref(),
+                slot.to_str().ok_or("OWNER_SLOT")?,
+            )
+        }
         [action, root, slot] => custody::run(action, root.as_ref(), slot),
         _ => Err("OWNER_ARGUMENT"),
     }
