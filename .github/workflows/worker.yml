@@ -33,9 +33,12 @@ jobs:
           cargo test --locked -p kryvola-worker
       - name: Stage a disposable root and runtime-only service
         run: |
-          root=/run/kryvola-workers/qualify
+          root=/var/lib/kryvola-workers/qualify
           sudo install -d -m 0755 "$root"
           sudo install -m 0555 target/x86_64-unknown-linux-gnu/debug/kryvola-worker "$root/worker"
+          status=0
+          "$root/worker" || status=$?
+          test "$status" = 20
           id -u | sudo tee "$root/daemon.uid" >/dev/null
           sudo install -d -m 0700 -o "$(id -u)" /run/kryvola-ipc
           sudo install -m 0644 deploy/local/kryvola-worker@.service /run/systemd/system/

@@ -6,7 +6,7 @@ After=local-fs.target
 Type=exec
 DynamicUser=yes
 User=kryvola-worker
-RootDirectory=/run/kryvola-workers/%i
+RootDirectory=/var/lib/kryvola-workers/%i
 MountAPIVFS=yes
 BindReadOnlyPaths=/run/kryvola-ipc/%i:/ipc
 TemporaryFileSystem=/scratch:rw,nosuid,nodev,noexec,size=128M,mode=1777
