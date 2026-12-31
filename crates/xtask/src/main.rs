@@ -1,0 +1,86 @@
+//! Inspect production edges per package, without unifying workspace test features.
+use std::process::{Command, ExitCode};
+
+fn tree(scope: &[&str]) -> Result<String, &'static str> {
+    let output = Command::new(env!("CARGO"))
+        .args([
+            "tree",
+            "--locked",
+            "--color",
+            "never",
+            "--edges",
+            "normal,build",
+            "--prefix",
+            "none",
+            "--format",
+            "{p}|{f}",
+        ])
+        .args(scope)
+        .output()
+        .map_err(|_| "cannot start cargo tree")?;
+    if !output.status.success() {
+        return Err("cannot resolve locked role graph");
+    }
+    String::from_utf8(output.stdout).map_err(|_| "invalid cargo tree encoding")
+}
+
+fn rows(graph: &str) -> impl Iterator<Item = &str> {
+    graph.lines().filter(|line| !line.is_empty())
+}
+
+fn package(row: &str) -> Result<(&str, &str), &'static str> {
+    let (id, features) = row.rsplit_once('|').ok_or("missing feature list")?;
+    let (name, _) = id.split_once(' ').ok_or("missing package version")?;
+    Ok((name, features.strip_suffix(" (*)").unwrap_or(features)))
+}
+
+fn owner(name: &str) -> bool {
+    let name = name.strip_prefix("kryvola-").unwrap_or(name);
+    matches!(name, "owner" | "sdk" | "kryvola") || name.starts_with("owner-")
+}
+
+fn check_role(role: &str) -> Result<(), &'static str> {
+    let graph = tree(&["--package", role])?;
+    if rows(&graph).next().map(package).transpose()?.map(|p| p.0) != Some(role) {
+        return Err("missing role root");
+    }
+    for row in rows(&graph) {
+        let (name, features) = package(row)?;
+        if !owner(role) && owner(name) {
+            return Err("owner dependency outside owner role");
+        }
+        // The initial product workspace has no feature grants. Review additions
+        // per role and package when moving each caller into this workspace.
+        if !features.is_empty() {
+            return Err("unapproved role features");
+        }
+    }
+    Ok(())
+}
+
+fn roles() -> Result<(), &'static str> {
+    let members = tree(&["--workspace", "--depth", "0"])?;
+    if rows(&members).next().is_none() {
+        return Err("empty workspace");
+    }
+    for row in rows(&members) {
+        let (role, _) = package(row)?;
+        check_role(role)?;
+        println!("verified locked graph for {role}");
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    if std::env::args().skip(1).ne(["roles"]) {
+        eprintln!("usage: xtask roles");
+        return ExitCode::FAILURE;
+    }
+    match roles() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(reason) => {
+            eprintln!("{reason}");
+            ExitCode::FAILURE
+        }
+    }
+}
