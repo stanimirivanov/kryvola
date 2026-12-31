@@ -1,0 +1,51 @@
+name: Worker containment
+
+on:
+  pull_request:
+    paths:
+      - 'crates/worker/**'
+      - 'deploy/local/**'
+      - '.github/workflows/worker.yml'
+      - 'Cargo.*'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/worker/**'
+      - 'deploy/local/**'
+      - '.github/workflows/worker.yml'
+      - 'Cargo.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build isolated static probe
+        run: |
+          RUSTFLAGS='-C target-feature=+crt-static' cargo build --locked --target x86_64-unknown-linux-gnu -p kryvola-worker
+          cargo test --locked -p kryvola-worker
+      - name: Stage a disposable root and runtime-only service
+        run: |
+          root=/var/lib/kryvola-workers/qualify
+          sudo install -d -m 0755 "$root"
+          sudo install -m 0555 target/x86_64-unknown-linux-gnu/debug/kryvola-worker "$root/worker"
+          status=0
+          "$root/worker" || status=$?
+          test "$status" = 20
+          id -u | sudo tee "$root/daemon.uid" >/dev/null
+          sudo install -d -m 0700 -o "$(id -u)" /run/kryvola-ipc
+          sudo install -m 0644 deploy/local/kryvola-worker@.service /run/systemd/system/
+          sudo systemctl daemon-reload
+      - name: Require observed kernel limits and isolated IPC
+        run: timeout 60 cargo test --locked -p kryvola-worker --test service isolated_service -- --ignored --nocapture
+      - if: failure()
+        run: |
+          sudo find /var/lib/kryvola-workers/qualify -xdev -maxdepth 4 -printf "%m %y %p\n"
+          sudo systemctl status kryvola-worker@qualify.service --no-pager

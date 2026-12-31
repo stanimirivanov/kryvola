@@ -305,6 +305,16 @@ class ProductWorkspaceTests(unittest.TestCase):
         ):
             subprocess.run(["cargo", *args], cwd=checks.ROOT, check=True, timeout=600)
 
+    def test_worker_containment_always_checks_the_evaluator_and_platform(self):
+        for path in (
+            "crates/worker/src/main.rs",
+            "deploy/local/kryvola-worker@.service",
+            ".github/workflows/worker.yml",
+        ):
+            self.assertEqual(
+                checks.select([path]), ("entrypoint", "engines", "platform")
+            )
+
     def test_daemon_runs_with_control_and_platform(self):
         self.assertEqual(
             checks.select(["crates/daemon/src/peer.rs"]),

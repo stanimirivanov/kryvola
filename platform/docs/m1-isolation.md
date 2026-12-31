@@ -41,3 +41,19 @@ for the explicit overlay and trusted-host limits. These reports do not certify
 host core/swap hardening, physical separation, real private-key custody, or the
 complete owner-to-owner inference path. PR31's separate API-admission gate and
 all M0 checks remain required.
+
+## Local Rust worker probe
+
+The [service template](../../deploy/local/kryvola-worker@.service) runs an
+inert static worker inside a fresh instance root. The trusted launcher
+prepares the worker executable and the expected coordinator UID. The host
+keeps the assigned socket inside a private coordinator directory. Only that
+socket enters the worker root. The service manager enforces the lifetime
+and provides a separate identity, private network and bounded scratch tmpfs.
+
+The [hosted fixture](../../.github/workflows/worker.yml) stages the template
+only in the disposable runner's runtime directory. It requires three starts
+and checks peer identity and the readiness exchange. Exit codes 20, 21 (or 30–47) and
+22 indicate process limits, filesystem isolation and IPC failure respectively.
+An ordinary launch must fail. No production service is installed or enabled.
+This probe does not qualify native evaluation or retire M1 evidence.

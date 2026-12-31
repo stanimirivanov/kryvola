@@ -169,6 +169,12 @@ def select(paths):
         component = path.partition("/")[0]
         if path.startswith(PROOF_INPUTS):
             jobs.update((*SP1, "engines"))
+        if (
+            path.startswith(("crates/worker/", "deploy/local/"))
+            or path == ".github/workflows/worker.yml"
+        ):
+            jobs.update(DEPENDENTS["engines"])
+            continue
         if path.startswith("crates/daemon/"):
             jobs.update(DEPENDENTS["fabric"])
             continue
