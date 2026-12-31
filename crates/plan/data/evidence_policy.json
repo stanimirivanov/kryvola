@@ -1,0 +1,1 @@
+{"assurance":"CONFIDENTIALITY_ONLY","computation_integrity":"UNPROVEN","consent":{"accept_declared_leakage":"REQUIRED","allow_unverified_release":"REQUIRED","exact_release_authorization":"REQUIRED","owner_endpoint_trust":"REQUIRED"},"schema_version":"1"}

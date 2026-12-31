@@ -305,6 +305,12 @@ class ProductWorkspaceTests(unittest.TestCase):
         ):
             subprocess.run(["cargo", *args], cwd=checks.ROOT, check=True, timeout=600)
 
+    def test_fixed_plan_runs_with_its_references(self):
+        self.assertEqual(
+            checks.select(["crates/plan/src/lib.rs"]),
+            ("entrypoint", "spec", "ml", "platform"),
+        )
+
     def test_oracle_runs_with_spec(self):
         self.assertEqual(
             checks.select(["crates/oracle/src/lib.rs"]), ("entrypoint", "spec")

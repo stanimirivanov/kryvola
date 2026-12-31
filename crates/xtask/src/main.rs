@@ -65,6 +65,7 @@ fn check_role(role: &str) -> Result<(), &'static str> {
     let approved = match role {
         "xtask" => include_str!("../xtask.features"),
         "kryvola-oracle" => include_str!("../oracle.features"),
+        "kryvola-plan" => include_str!("../plan.features"),
         "kryvola-protocol" => include_str!("../protocol.features"),
         _ => "",
     };

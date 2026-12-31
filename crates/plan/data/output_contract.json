@@ -1,0 +1,1 @@
+{"arithmetic":"EXACT_MODULAR","encoding":"TFHE_RS_SAFE_PAIR_U64LE","numerical_error_budget":"0","precision":{"dtype":"uint8","fractional_bits":"0","overflow":"WRAP"},"schema_version":"1","shape":["2"],"visibility":"OWNER_ONLY_PLAINTEXT"}

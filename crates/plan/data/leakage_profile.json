@@ -1,0 +1,1 @@
+{"metadata_leakage":["INPUT_SHAPE","MODEL_PROGRAM","CRYPTO_PAYLOAD_SIZE","TIMING","ACCESS_PATTERN","KEY_REUSE","CACHE_STATE"],"model_visibility":"PUBLIC","residual_side_channels":"NOT_ELIMINATED","schema_version":"1"}
