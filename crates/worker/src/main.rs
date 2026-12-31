@@ -48,7 +48,7 @@ fn require(condition: bool) -> io::Result<()> {
     }
 }
 
-fn check_files() -> io::Result<()> {
+fn check_files(code: &mut u8) -> io::Result<()> {
     // Enumerate the descriptor for this directory only while readdir is active.
     let mut fds = Vec::new();
     for entry in fs::read_dir("/proc/self/fd")? {
@@ -64,16 +64,30 @@ fn check_files() -> io::Result<()> {
     fds.sort_unstable();
     require(fds.pop() == Some(3))?;
     for fd in 0..3 {
+        *code = 30 + fd;
         let stat = fs::metadata(format!("/proc/self/fd/{fd}"))?;
         require(stat.file_type().is_char_device() && stat.rdev() == rustix::fs::makedev(1, 3))?;
     }
+    *code = 33;
     let entries = fs::read_dir("/")?
         .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
         .collect::<io::Result<Vec<_>>>()?;
+    for (i, name) in [
+        "home", "root", "usr", "lib", "bin", "opt", "mnt", "srv", "media", "sbin", "boot", "lib64",
+    ]
+    .iter()
+    .enumerate()
+    {
+        if entries.iter().any(|e| e == name) {
+            *code = 60 + i as u8;
+            break;
+        }
+    }
     require(isolated(
         &fds,
         &entries.iter().map(String::as_str).collect::<Vec<_>>(),
     ))?;
+    *code = 34;
     for name in [
         "/run/kryvola-owner",
         "/run/docker.sock",
@@ -83,6 +97,7 @@ fn check_files() -> io::Result<()> {
         "/tmp",
         "/dev/shm",
     ] {
+        *code += 1;
         match fs::metadata(name) {
             Err(e)
                 if matches!(
@@ -93,6 +108,7 @@ fn check_files() -> io::Result<()> {
             _ => return Err(io::ErrorKind::PermissionDenied.into()),
         }
     }
+    *code = 42;
     let mounts = fs::read_to_string("/proc/self/mountinfo")?;
     let mounted = |path: &str, flags: &[&str]| {
         mounts.lines().any(|line| {
@@ -103,11 +119,12 @@ fn check_files() -> io::Result<()> {
                 })
         })
     };
-    require(
-        mounted("/", &["ro"])
-            && mounted("/ipc", &["ro"])
-            && mounted("/scratch", &["rw", "nosuid", "nodev", "noexec"]),
-    )?;
+    require(mounted("/", &["ro"]))?;
+    *code = 43;
+    require(mounted("/ipc", &["ro"]))?;
+    *code = 44;
+    require(mounted("/scratch", &["rw", "nosuid", "nodev", "noexec"]))?;
+    *code = 45;
     let mut scratch = fs::File::create_new("/scratch/ready")?;
     scratch.write_all(b"ready")?;
     fs::remove_file("/scratch/ready")
@@ -179,8 +196,9 @@ fn main() -> ExitCode {
     if check_process().is_err() {
         return ExitCode::from(20);
     }
-    if check_files().is_err() {
-        return ExitCode::from(21);
+    let mut code = 21;
+    if check_files(&mut code).is_err() {
+        return ExitCode::from(code);
     }
     if run().is_err() {
         return ExitCode::from(22);
