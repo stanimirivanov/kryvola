@@ -174,3 +174,16 @@ fn verify_signed(
 
 #[cfg(test)]
 mod reference;
+
+/// Canonical v2 representation only. The store verifies lengths and content.
+pub fn parse_manifest(bytes: &[u8]) -> Result<Value, Error> {
+    static MANIFEST: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+        schema(include_str!(
+            "../../../spec/generated/canonical/v2/manifest.schema.json"
+        ))
+    });
+    if bytes.len() > 65536 || !bytes.is_ascii() {
+        return Err(Error::Format);
+    }
+    parse(bytes, &MANIFEST)
+}
