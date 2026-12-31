@@ -169,6 +169,9 @@ def select(paths):
         component = path.partition("/")[0]
         if path.startswith(PROOF_INPUTS):
             jobs.update((*SP1, "engines"))
+        if path.startswith("crates/owner/"):
+            jobs.update({*DEPENDENTS["engines"], *DEPENDENTS["fabric"]})
+            continue
         if path.startswith("crates/plan/"):
             jobs.update({"spec", *DEPENDENTS["ml"]})
             continue
