@@ -43,7 +43,7 @@ fn fixture(extra: &str, lock: bool) -> bool {
     fs::create_dir(&dir).unwrap();
     fs::write(
         dir.join("Cargo.toml"),
-        "[workspace]\nresolver='3'\nmembers=['worker','owner']\nexclude=['protocol']\n",
+        "[workspace]\nresolver='3'\nmembers=['worker','owner']\nexclude=['protocol','kryvola-oracle']\n",
     )
     .unwrap();
     package(
@@ -53,6 +53,7 @@ fn fixture(extra: &str, lock: bool) -> bool {
     );
     package(&dir, "protocol", extra);
     package(&dir, "owner", "");
+    package(&dir, "kryvola-oracle", "");
     if lock {
         assert!(
             Command::new(env!("CARGO"))
@@ -95,4 +96,12 @@ fn reject_missing_lock() {
 #[test]
 fn allow_test_only_owner_fixture() {
     assert!(fixture("[dev-dependencies]\nowner={path='../owner'}", true));
+}
+
+#[test]
+fn no_runtime_oracle_edge() {
+    assert!(!fixture(
+        "[dependencies]\nmodel={package='kryvola-oracle',path='../kryvola-oracle'}",
+        true
+    ));
 }

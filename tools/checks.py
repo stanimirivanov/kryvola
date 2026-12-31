@@ -169,7 +169,7 @@ def select(paths):
         component = path.partition("/")[0]
         if path.startswith(PROOF_INPUTS):
             jobs.update((*SP1, "engines"))
-        if path.startswith("crates/protocol/"):
+        if path.startswith(("crates/protocol/", "crates/oracle/")):
             jobs.add("spec")
             continue
         if path in {"Cargo.toml", "Cargo.lock"} or path.startswith("crates/xtask/"):

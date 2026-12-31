@@ -1,0 +1,11 @@
+hex v0.4.3|alloc,default,std
+memchr v2.8.4|alloc,std
+proc-macro2 v1.0.107|proc-macro
+quote v1.0.47|proc-macro
+ring v0.17.14|alloc,default,dev_urandom_fallback
+serde v1.0.230|default,derive,serde_derive,std
+serde_core v1.0.230|result,std
+serde_derive v1.0.230 (proc-macro)|default
+serde_json v1.0.154|default,std
+shlex v2.0.1|default,std
+syn v3.0.10|clone-impls,derive,parsing,printing,proc-macro
