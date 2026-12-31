@@ -53,7 +53,7 @@ pub fn verify_receipt(
     tenant: &str,
     trust: &Trust<'_>,
 ) -> Result<Representation, Error> {
-    if wire.len() > 1 << 20 {
+    if wire.len() > crate::runtime::CONTROL_BYTES {
         return Err(Error::Format);
     }
     let request = parse(wire, &PERSIST)?;

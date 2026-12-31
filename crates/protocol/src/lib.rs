@@ -1,5 +1,6 @@
 //! Frozen v3 signed representations. Signature validity alone grants no authority.
 mod release;
+pub mod runtime;
 pub use release::{Release, Trust, release_preimage, verify_receipt, verify_release};
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
@@ -67,7 +68,7 @@ fn number(value: &Value) -> Result<u64, Error> {
 /// The caller supplies the expected tenant and trusted signer key. Plan, consent,
 /// key policy, current time and purpose still require independent admission.
 pub fn verify_approval(wire: &[u8], tenant: &str, key: &[u8]) -> Result<Representation, Error> {
-    if wire.len() > 1 << 20 {
+    if wire.len() > crate::runtime::CONTROL_BYTES {
         return Err(Error::Format);
     }
     let request = parse(wire, &REGISTER_SCHEMA)?;
