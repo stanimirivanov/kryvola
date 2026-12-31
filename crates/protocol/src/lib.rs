@@ -1,4 +1,7 @@
-//! Frozen v3 approval representation. Signature validity alone grants no authority.
+//! Frozen v3 signed representations. Signature validity alone grants no authority.
+mod release;
+pub use release::{Release, Trust, release_preimage, verify_receipt, verify_release};
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 use ring::signature::{ED25519, UnparsedPublicKey};
 use serde_json::Value;
@@ -79,30 +82,85 @@ pub fn verify_approval(wire: &[u8], tenant: &str, key: &[u8]) -> Result<Represen
     {
         return Err(Error::Scope);
     }
-    let mut header = parse(&decode(&request["signature_base64url"])?, &SIGNATURE_SCHEMA)?;
-    if header["payload_kind"] != "approval" {
-        return Err(Error::Format);
-    }
-    let digest = blake3::Hasher::new()
-        .update(b"kryvola/approval/v3\0")
-        .update(&payload)
+    let envelope = decode(&request["signature_base64url"])?;
+    verify_signed(
+        "approval",
+        payload,
+        &envelope,
+        Signer::Approval {
+            key,
+            digest: &request["approval_digest"],
+        },
+    )
+}
+
+fn commitment(kind: &str, payload: &[u8]) -> String {
+    blake3::Hasher::new()
+        .update(format!("kryvola/{kind}/v3\0").as_bytes())
+        .update(payload)
         .finalize()
         .to_hex()
-        .to_string();
-    if header["payload_digest"] != digest || request["approval_digest"] != digest {
+        .to_string()
+}
+
+fn preimage(kind: &str, header: &Value, payload: &[u8]) -> Result<Vec<u8>, Error> {
+    let mut message = format!("kryvola/signature/{kind}/v3\0").into_bytes();
+    for bytes in [canonical(header)?.as_slice(), payload] {
+        message.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+        message.extend_from_slice(bytes);
+    }
+    Ok(message)
+}
+
+enum Signer<'a> {
+    Approval { key: &'a [u8], digest: &'a Value },
+    Pinned(&'a Trust<'a>),
+}
+
+fn verify_signed(
+    kind: &str,
+    payload: Vec<u8>,
+    envelope: &[u8],
+    signer: Signer<'_>,
+) -> Result<Representation, Error> {
+    if envelope.len() > 2048 {
+        return Err(Error::Format);
+    }
+    let mut header = parse(envelope, &SIGNATURE_SCHEMA)?;
+    if header["payload_kind"] != kind {
+        return Err(Error::Format);
+    }
+    let digest = commitment(kind, &payload);
+    if header["payload_digest"] != digest {
         return Err(Error::Digest);
     }
+    let key = match signer {
+        Signer::Approval {
+            key,
+            digest: expected,
+        } => {
+            if expected != &digest {
+                return Err(Error::Digest);
+            }
+            key
+        }
+        Signer::Pinned(t) => {
+            if header["signer"] != t.signer
+                || header["key_id"] != t.key_id
+                || header["key_epoch"] != t.key_epoch
+            {
+                return Err(Error::Scope);
+            }
+            t.key
+        }
+    };
     let signature = decode(
         &header
             .as_object_mut()
             .and_then(|h| h.remove("signature"))
             .ok_or(Error::Format)?,
     )?;
-    let mut preimage = b"kryvola/signature/approval/v3\0".to_vec();
-    for bytes in [&canonical(&header)?, &payload] {
-        preimage.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
-        preimage.extend_from_slice(bytes);
-    }
+    let preimage = preimage(kind, &header, &payload)?;
     UnparsedPublicKey::new(&ED25519, key)
         .verify(&preimage, &signature)
         .map_err(|_| Error::Signature)?;

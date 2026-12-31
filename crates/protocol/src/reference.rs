@@ -188,3 +188,35 @@ fn frozen_rejections_have_positive_controls() {
         }
     }
 }
+
+#[test]
+fn signed_release_descriptors() {
+    for (schema, expected) in [
+        (
+            include_bytes!(
+                "../../../spec/generated/canonical/v3/release-authorization.schema.json"
+            )
+            .as_slice(),
+            "84552f5589679a3ec018289a28a89ef62389ca645492e9110d7fc8ad52bc0d6e",
+        ),
+        (
+            include_bytes!("../../../spec/generated/canonical/v3/receipt.schema.json").as_slice(),
+            "4ab8109973ccba3b1ea3791016e0fffd751afb3c95e47a30e02c8ffcfed6e5bc",
+        ),
+        (
+            include_bytes!(
+                "../../../spec/generated/runtime/PersistExecutionReceiptRequest.schema.json"
+            )
+            .as_slice(),
+            "2ecda1dbafa9e1f3706edaa77dbdf55f657e4f20070ebff910927f4c30980c91",
+        ),
+    ] {
+        assert_eq!(sha(schema), expected);
+    }
+    assert_eq!(
+        frozen("fixtures/canonical-disclosure-v3.json"),
+        json(include_bytes!(
+            "../../../spec/fixtures/canonical/disclosure-v3.json"
+        ))
+    );
+}
