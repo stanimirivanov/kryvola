@@ -1,4 +1,4 @@
-"""Stage exact copies of the contract projections into component packages."""
+"""Verify the reference projections for legacy component package builders."""
 
 import argparse
 import hashlib
@@ -133,26 +133,19 @@ def main():
     parser.add_argument(
         "--identity", action="store_true", help="Print verified contract identity"
     )
-    parser.add_argument(
-        "--write", action="store_true", help="Refresh generated copies in place"
-    )
     parser.add_argument("components", nargs="*", metavar="COMPONENT")
     args = parser.parse_args()
     components = args.components or LOCATIONS
     if set(components) - LOCATIONS.keys():
         parser.error("Unknown contract consumer")
     try:
-        identity = project(ROOT, components, write=args.write)
+        identity = project(ROOT, components, write=False)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f"{error}\nRun ./kryvola contracts to regenerate the inputs.\n")
     if args.identity:
         print(json.dumps(identity, sort_keys=True))
         return
-    print(
-        "Same-checkout contract projections verified"
-        if not args.write
-        else "Contract projections staged"
-    )
+    print("Same-checkout contract projections verified")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 //! Inspect production edges per package, without unifying workspace test features.
+mod contracts;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -61,6 +62,7 @@ fn check_role(role: &str) -> Result<(), &'static str> {
         }
     }
     let approved = match role {
+        "xtask" => include_str!("../xtask.features"),
         "kryvola-oracle" => include_str!("../oracle.features"),
         "kryvola-protocol" => include_str!("../protocol.features"),
         _ => "",
@@ -85,11 +87,17 @@ fn roles() -> Result<(), &'static str> {
 }
 
 fn main() -> ExitCode {
-    if std::env::args().skip(1).ne(["roles"]) {
-        eprintln!("usage: xtask roles");
-        return ExitCode::FAILURE;
-    }
-    match roles() {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let result = if args == ["roles"] {
+        roles().map_err(std::io::Error::other)
+    } else if args == ["contracts"] || args == ["contracts", "--write"] {
+        contracts::contracts(args.len() == 2)
+    } else {
+        Err(std::io::Error::other(
+            "usage: xtask roles | contracts [--write]",
+        ))
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(reason) => {
             eprintln!("{reason}");

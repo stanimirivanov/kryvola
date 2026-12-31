@@ -1,0 +1,6 @@
+hex v0.4.3|alloc,default,std
+memchr v2.8.4|alloc,std
+ring v0.17.14|alloc,default,dev_urandom_fallback
+serde_core v1.0.230|std
+serde_json v1.0.154|default,std
+shlex v2.0.1|default,std

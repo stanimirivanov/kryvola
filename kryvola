@@ -204,14 +204,11 @@ def main():
         if args.action == "contracts":
             if args.components:
                 parser.error("contracts refreshes every consumer")
-            spec = ROOT / "spec"
-            subprocess.run(["pnpm", "generate"], cwd=spec, check=True)
-            check = subprocess.run(
-                ["node", "tools/native.mjs", "manifest-check"], cwd=spec, check=False
+            subprocess.run(
+                ["cargo", "run", "--locked", "-p", "xtask", "--", "contracts", "--write"],
+                cwd=ROOT,
+                check=True,
             )
-            if check.returncode:
-                subprocess.run(["pnpm", "native:generate"], cwd=spec, check=True)
-            subprocess.run([sys.executable, ROOT / "tools/contracts.py", "--write"], check=True)
             return 0
         for component in components:
             if args.action == "wheels":
