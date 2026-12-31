@@ -11,7 +11,11 @@ It verifies every subject, the local image's OCI configuration and the source
 tree. The job starts the installed roles and performs two real encrypted owner
 requests on the same services. The manifest binds that evidence to the exact
 source, component subjects, contract inputs, toolchains and CPU TFHE local
-development profile. The Actions artifact contains `coordinated.json` only.
+development profile. Every build and cache admission reruns the offline component validators
+against the installed packages. The Engines contract archive, Fabric runtime
+and role wheels, and ML wheel must agree with the same generated and native
+inputs. The Actions artifact contains `coordinated.json` only. It embeds the
+three component manifests, their hashes and the exact subject inventories.
 
 Get the prepare run ID and the manifest SHA-256 printed by that job. Select the
 exact bytes with a separate owner dispatch.
@@ -24,6 +28,10 @@ gh workflow run m1-release-dry-run.yml --ref main -f operation=select \
 Selection checks the canonical repository and workflow, main branch, successful
 run, owner identity and run attempt against the GitHub Actions API. It then
 checks the artifact binding, archive digest and supplied manifest digest.
+Selection recomputes the candidate and component manifest hashes, matches each
+subject inventory and checks the common source and projection. Selection has
+no access to the package bytes. Use a fresh prepare run for older dry runs
+which lack the embedded component evidence.
 The resulting `selection.json` records the prepare run and digest selected by
 the owner. Keep its run link alongside the prepare run link and manifest.
 

@@ -22,7 +22,19 @@ class CandidateTests(unittest.TestCase):
 
     def test_composition_rejects_mixed_origins_and_changed_bytes(self):
         source = "a" * 40
-        inputs = {"source": source, "tree": "b" * 40}
+        inputs = {
+            "source": source,
+            "tree": "b" * 40,
+            "inputs": {name: candidate.sha(candidate.ROOT / name) for name in candidate.INPUTS},
+        }
+        spec = {
+            "schema_version": "kryvola-projection-v1",
+            "contract_version": candidate.read(candidate.ROOT / "spec/generated/manifest.json")[
+                "contract_version"
+            ],
+            "manifest_sha256": inputs["inputs"]["spec/generated/manifest.json"],
+            "native_manifest_sha256": inputs["inputs"]["spec/bindings/manifest.json"],
+        }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for role, format_id in candidate.FORMATS.items():
@@ -47,6 +59,7 @@ class CandidateTests(unittest.TestCase):
                         {
                             "schema_version": format_id,
                             "source": source,
+                            "spec": spec,
                             "production_ready": False,
                             "distribution": "DENY"
                             if role == "engines"
@@ -58,7 +71,22 @@ class CandidateTests(unittest.TestCase):
                         }
                     )
                 )
+            # Exercise composition independently of the role-specific package formats.
+            checked = self.enterContext(patch.object(candidate, "check_installed"))
             record = candidate.compose(root, inputs)
+            self.assertEqual(checked.call_count, 3)
+            self.assertEqual(record["spec"], spec)
+            for role in candidate.FORMATS:
+                path = root / role / "manifest.json"
+                original = path.read_bytes()
+                for bad in (
+                    spec | {"native_manifest_sha256": "0" * 64},
+                    candidate.read(candidate.ROOT / "engines/spec.lock.json"),
+                ):
+                    path.write_text(json.dumps(json.loads(original) | {"spec": bad}))
+                    with self.subTest(role=role), self.assertRaisesRegex(ValueError, "projection"):
+                        candidate.compose(root, inputs)
+                path.write_bytes(original)
             self.assertFalse(record["production_ready"])
             self.assertEqual(record["distribution"], "DENY")
             (root / "candidate.json").write_text(json.dumps(record))
@@ -72,3 +100,45 @@ class CandidateTests(unittest.TestCase):
             (root / "ml/manifest.json").write_bytes((root / "fabric/manifest.json").read_bytes())
             with self.assertRaisesRegex(ValueError, "role"):
                 candidate.verify(root, inputs)
+
+    def test_real_fabric_validator_rejects_rehashed_foreign_wheel(self):
+        import subprocess
+        import sys
+        from zipfile import ZipFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import pathlib, runpy, sys; "
+                    "fixture = runpy.run_path('tests/test_runtime_release.py'); "
+                    "fixture['fixture_manifest'](pathlib.Path(sys.argv[1]))",
+                    tmp,
+                ],
+                cwd=candidate.ROOT / "fabric",
+                check=True,
+                timeout=30,
+            )
+            source = "a" * 40
+            candidate.check_installed("fabric", folder, source)
+            wheel = next(folder.glob("kryvola_fabric_ray-*.whl"))
+            with ZipFile(wheel) as archive:
+                files = {name: archive.read(name) for name in archive.namelist()}
+            with ZipFile(wheel, "w") as archive:
+                for name, raw in files.items():
+                    if name.endswith("/METADATA"):
+                        raw = raw.replace(source.encode(), b"b" * 40)
+                    archive.writestr(name, raw)
+            provenance = candidate.read(folder / "provenance.json")
+            for item in provenance["subject"]:
+                if item["name"] == wheel.name:
+                    item["digest"]["sha256"] = candidate.sha(wheel)
+            (folder / "provenance.json").write_text(json.dumps(provenance))
+            manifest = candidate.read(folder / "manifest.json")
+            for path in (wheel, folder / "provenance.json"):
+                manifest["subjects"][path.name] = candidate.sha(path)
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "installed fabric"):
+                candidate.check_installed("fabric", folder, source)
