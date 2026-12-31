@@ -337,6 +337,7 @@ dependencies = [
  "hex",
  "jsonschema",
  "ring",
+ "serde",
  "serde_json",
 ]
 
