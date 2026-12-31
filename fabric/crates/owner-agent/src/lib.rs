@@ -254,6 +254,26 @@ pub fn execute(
     if !python.is_absolute() || *local == [0; 32] {
         return Err("OWNER_POLICY");
     }
+    execute_with_codec(store, action, slot, local, recovery, |operation, input| {
+        let mut command = limited_command(python, "60s");
+        command.args(["-I", "-c", PYTHON, operation]);
+        capture(&mut command, input, MAX_ENVELOPE, "OWNER_CODEC")
+    })
+}
+
+/// Owner-local adapter. The callback is trusted with the private pipe input.
+pub fn execute_with_codec(
+    store: &Store,
+    action: Action,
+    slot: &str,
+    local: &[u8; 32],
+    recovery: Option<&[u8; 32]>,
+    codec: impl FnOnce(&str, &[&[u8]]) -> Result<Zeroizing<Vec<u8>>>,
+) -> Result<()> {
+    validate_slot(slot)?;
+    if *local == [0; 32] {
+        return Err("OWNER_POLICY");
+    }
     let key_file = format!("{slot}.key");
     let backup_file = format!("{slot}.backup");
     let local_context = context(slot, false);
@@ -279,16 +299,12 @@ pub fn execute(
         .map(|name| store.read(name))
         .transpose()?
         .unwrap_or_default();
-    let mut command = limited_command(python, "60s");
-    command.args(["-I", "-c", PYTHON, operation]);
-    let output = capture(
-        &mut command,
+    let output = codec(
+        operation,
         &[local, &local_context, recovery, &backup_context, &sealed],
-        MAX_ENVELOPE,
-        "OWNER_CODEC",
     )?;
     if let Some(name) = destination {
-        if output.is_empty() {
+        if output.is_empty() || output.len() > MAX_ENVELOPE {
             return Err("OWNER_CODEC");
         }
         store.publish(name, &output)?;
