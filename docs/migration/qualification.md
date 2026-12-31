@@ -25,3 +25,41 @@ The qualified scope is asynchronous local development with
 reference. Distribution is denied and production stays disabled. Historical
 evidence remains tied to the original harness and published subjects in the
 [baseline](baseline.md#m1-evidence-and-published-inputs).
+
+## Frozen M01.5 reference
+
+Use the [case index](../../tests/m15_cases.json) for comparisons with the
+pre-consolidation checkout at `c19a62d952d4de22c8a8570c6f00437115451568`.
+Case IDs stay fixed when the implementation changes. Keep later observations
+separate. Run `python3 -m unittest discover -s tests -p test_m15_cases.py`
+to check the pinned index offline.
+
+The [full checkout run](https://github.com/stanimirivanov/kryvola/actions/runs/52870735939/attempts/2)
+passed all 24 jobs, including the 22 selected gates. The first attempt failed
+when Ray cleanup remained incomplete through three reconciliation calls at
+fence 2. The full retry passed on the same commit. Treat this as an observed
+intermittent failure. Preserve both the bounded retry limit and the requirement
+for positive cleanup evidence.
+
+The [installed qualification run](https://github.com/stanimirivanov/kryvola/actions/runs/52870717302)
+provides the five report digests and candidate identity. The project retains
+only public hashes and outcomes here. Hosted artifacts expire. A hash can
+identify an original report but cannot reconstruct it.
+
+- `trace` numbers are one-based positions in the original attempts and release
+  trace arrays. Compare ordered outcomes, including rejected transitions.
+- `signed`, `canonical` and `negative` identify the original canonical fixtures.
+  Negative cases are numbered from one within each version. The operation
+  identity and disclosure fixtures are canonical, without a signed envelope.
+- `failure` names public RuntimeError and Engine error classes. Schema membership
+  does not imply a live injection of every error.
+- `gate` hashes identify the Actions check-report archives. Input paths are
+  relative to `spec/generated` and policy paths are relative to `platform`.
+- Recovery and disclosure IDs use the harness case names. Compare terminal
+  outcomes and disclosure counts. Both isolation fixtures require successful
+  positive controls alongside the observed denials.
+
+File hashes cover exact bytes. Individual case hashes cover the original JSON
+value encoded with Python `json.dumps` using sorted keys, compact separators
+and ASCII escaping, without a trailing newline. Isolation uses the entire
+report hash and failure classes use the corresponding schema hash.
