@@ -58,3 +58,21 @@ The request and signed response are bounded to 65,536 bytes.
 Use `verify-approval ROOT SLOT` with that signed document on stdin.
 `revoke-approval ROOT SLOT` persists a local tombstone for the current
 approval. Revocation survives client changes. It does not erase any output.
+
+## Local result opening
+
+`open-result ROOT SLOT` uses two connected Unix streams. The owner-side
+caller supplies the same-UID stream on stdin. Write the 64 lowercase hex
+credential bytes followed by a ReadReleasedOutputRequest and half-close.
+Only that stream receives the two result bytes. Connect stdout to the
+trusted manifest authority. It receives the credential followed by the
+canonical scope and returns one canonical manifest followed by EOF.
+Each control document is bounded to 65,536 bytes.
+
+Keep the reference private slot files including the ciphertext. Add
+`SLOT.receipt` with the canonical PersistExecutionReceiptRequest. Pin the
+authority's numeric `authority_uid` and an independent `engine` object in
+the trusted open policy with signer, key_id, key_epoch, public_key_hex
+and capability_profile_digest. Never copy trust settings from the response.
+The release must select the exact signed receipt and output. A verified
+signature authenticates a claim. Computation integrity remains UNPROVEN.

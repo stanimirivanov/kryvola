@@ -98,6 +98,10 @@ fn run() -> std::result::Result<(), &'static str> {
             codec::run(op.to_str().ok_or("OWNER_ARGUMENT")?).map_err(|_| "OWNER_CODEC_FAILED")
         }
         [mode] if mode == "self-test" => self_test().map_err(|_| "OWNER_CODEC_FAILED"),
+        [action, root, slot] if action == "open-result" => {
+            disclosure::open(root.as_ref(), slot.to_str().ok_or("OWNER_SLOT")?)
+                .map_err(|_| "OWNER_OPEN_REJECTED")
+        }
         [action, root, slot]
             if matches!(
                 action.to_str(),

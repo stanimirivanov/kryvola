@@ -995,13 +995,16 @@ dependencies = [
 name = "kryvola-owner"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "hex",
  "jsonschema",
  "kryvola-owner-agent",
  "kryvola-owner-crypto",
  "kryvola-plan",
+ "kryvola-protocol",
  "ring",
+ "rustix",
  "serde_json",
  "tempfile",
  "zeroize",
