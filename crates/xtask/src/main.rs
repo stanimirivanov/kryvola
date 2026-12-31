@@ -47,6 +47,12 @@ fn check_role(role: &str) -> Result<(), &'static str> {
     let mut resolved = std::collections::BTreeSet::new();
     for row in rows(&graph) {
         let (name, features) = package(row)?;
+        if name == "kryvola-oracle" && role != name {
+            return Err("test oracle in runtime graph");
+        }
+        if role == "kryvola-oracle" && name != role && name.starts_with("kryvola-") {
+            return Err("product dependency in test oracle");
+        }
         if !owner(role) && owner(name) {
             return Err("owner dependency outside owner role");
         }
@@ -55,6 +61,7 @@ fn check_role(role: &str) -> Result<(), &'static str> {
         }
     }
     let approved = match role {
+        "kryvola-oracle" => include_str!("../oracle.features"),
         "kryvola-protocol" => include_str!("../protocol.features"),
         _ => "",
     };

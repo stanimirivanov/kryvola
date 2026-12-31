@@ -1,0 +1,16 @@
+[package]
+name = "kryvola-oracle"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+hex = "=0.4.3"
+ring = "=0.17.14"
+serde_json = "=1.0.154"
+serde = { version = "=1.0.230", features = ["derive"] }

@@ -329,6 +329,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kryvola-oracle"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "ring",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kryvola-protocol"
 version = "0.1.0"
 dependencies = [
