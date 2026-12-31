@@ -305,6 +305,12 @@ class ProductWorkspaceTests(unittest.TestCase):
         ):
             subprocess.run(["cargo", *args], cwd=checks.ROOT, check=True, timeout=600)
 
+    def test_daemon_runs_with_control_and_platform(self):
+        self.assertEqual(
+            checks.select(["crates/daemon/src/peer.rs"]),
+            ("entrypoint", "fabric", "platform"),
+        )
+
     def test_owner_runs_with_native_and_custody_references(self):
         self.assertEqual(
             checks.select(["crates/owner/src/main.rs"]),

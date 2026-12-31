@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/owner", "crates/plan", "crates/oracle", "crates/xtask", "crates/protocol"]
+members = ["crates/daemon", "crates/owner", "crates/plan", "crates/oracle", "crates/xtask", "crates/protocol"]
 exclude = ["engines", "fabric", "ml", "platform", "spec"]
 resolver = "3"
 
