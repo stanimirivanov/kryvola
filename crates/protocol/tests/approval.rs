@@ -62,6 +62,17 @@ fn reject_scope_and_wire_changes() {
         bad[field] = value;
         assert_eq!(verify(&bad, "tenant-1"), expected);
     }
+    let mut mismatch = request.clone();
+    mismatch["approval_digest"] = json!("0".repeat(64));
+    assert_eq!(
+        verify_approval(
+            &serde_json::to_vec(&mismatch).unwrap(),
+            "tenant-1",
+            &[0; 32]
+        )
+        .err(),
+        Some(Error::Digest)
+    );
     let raw =
         String::from_utf8(hex::decode(v["canonical_hex"].as_str().unwrap()).unwrap()).unwrap();
     for invalid in [
