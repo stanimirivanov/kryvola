@@ -996,8 +996,13 @@ name = "kryvola-owner"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "hex",
+ "jsonschema",
  "kryvola-owner-agent",
  "kryvola-owner-crypto",
+ "kryvola-plan",
+ "ring",
+ "serde_json",
  "tempfile",
  "zeroize",
 ]

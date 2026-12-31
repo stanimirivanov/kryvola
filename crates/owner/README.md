@@ -43,3 +43,18 @@ To test both directions against the reference wheel, set
 verified M1 owner wheel. From the checkout root run
 `cargo test --locked -p kryvola-owner --test restore bidirectional_m1_restore -- --ignored`.
 This uses disposable fixtures without touching the account keyring.
+
+## Exact authorization
+
+Use the same isolated owner account, signing entry and private slot files as
+the Fabric agent. The native `approve ROOT SLOT` command reads compact,
+sorted JSON on stdin with exactly three fields. Supply the complete
+`operation`, the exact compiled `plan` object, and the intended `purpose`
+(`COMPUTE` or `RELEASE`). The operation deadline must match approval expiry.
+The owner checks its own pinned policy and consent, rebuilds the fixed graph,
+signs locally and verifies the signature before returning the signed approval.
+The request and signed response are bounded to 65,536 bytes.
+
+Use `verify-approval ROOT SLOT` with that signed document on stdin.
+`revoke-approval ROOT SLOT` persists a local tombstone for the current
+approval. Revocation survives client changes. It does not erase any output.

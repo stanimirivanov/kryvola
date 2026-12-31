@@ -107,6 +107,32 @@ pub fn compile(
     {
         return Err(REJECTED);
     }
+    fixed_plan(bindings)
+}
+
+/// Rebuild the frozen graph independently from the owner's pinned bindings.
+pub fn verify_fixed(plan: &Value) -> Result<(), &'static str> {
+    let field = |key: &str| plan[key].as_str().map(str::to_owned).ok_or(REJECTED);
+    let expected = fixed_plan(&Bindings {
+        tenant_scope: field("tenant_scope")?,
+        key_context_digest: field("key_context_digest")?,
+        model_digest: field("model_digest")?,
+        engine_digest: field("engine_digest")?,
+        input_manifest_digest: plan["input_manifest_digests"][0]
+            .as_str()
+            .ok_or(REJECTED)?
+            .to_owned(),
+        consent_digest: field("consent_digest")?,
+    })?;
+    if serde_json::from_slice::<Value>(&expected.bytes).map_err(|_| REJECTED)? != *plan {
+        return Err(REJECTED);
+    }
+    Ok(())
+}
+
+fn fixed_plan(bindings: &Bindings) -> Result<CompiledPlan, &'static str> {
+    let precision = json!({"dtype":"uint8","fractional_bits":"0","overflow":"WRAP"});
+    let operators = json!(["ADD", "MUL"]);
     let mut plan = json!({
         "schema_version":"2","object_type":"plan","display_name":"FHE-Q1 fixed public uint8 graph",
         "tenant_scope":bindings.tenant_scope,
