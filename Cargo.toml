@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/plan", "crates/oracle", "crates/xtask", "crates/protocol"]
+members = ["crates/owner", "crates/plan", "crates/oracle", "crates/xtask", "crates/protocol"]
 exclude = ["engines", "fabric", "ml", "platform", "spec"]
 resolver = "3"
 
@@ -14,3 +14,15 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = "deny"
+
+# Keep the native integer backend within the checkout runner's memory budget.
+[profile.dev.package.tfhe]
+debug = 0
+opt-level = 1
+codegen-units = 64
+
+# Match the pinned Engines owner build for the installed Linux codec.
+[profile.owner]
+inherits = "release"
+opt-level = 1
+codegen-units = 64

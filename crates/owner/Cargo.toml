@@ -1,0 +1,15 @@
+[package]
+name = "kryvola-owner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kryvola-owner-crypto = { path = "../../engines/crates/owner-crypto" }
+rustix = { version = "=1.1.5", features = ["process"] }
+zeroize = "=1.9.1"
