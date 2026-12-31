@@ -349,6 +349,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kryvola-plan"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "jsonschema",
+ "serde_json",
+]
+
+[[package]]
 name = "kryvola-protocol"
 version = "0.1.0"
 dependencies = [
