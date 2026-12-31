@@ -18,7 +18,7 @@ static RELEASE: OnceLock<Option<jsonschema::Validator>> = OnceLock::new();
 static MANIFEST: OnceLock<Option<jsonschema::Validator>> = OnceLock::new();
 static CONTEXT: OnceLock<Option<jsonschema::Validator>> = OnceLock::new();
 
-fn peer(fd: impl std::os::fd::AsFd) -> Result<UnixStream> {
+pub fn peer(fd: impl std::os::fd::AsFd) -> Result<UnixStream> {
     if sockopt::socket_domain(&fd) != Ok(AddressFamily::UNIX)
         || sockopt::socket_type(&fd) != Ok(SocketType::STREAM)
         || !sockopt::socket_peercred(&fd)
@@ -272,7 +272,7 @@ pub fn run(root: &Path, python: &Path, slot: &str) -> Result<()> {
         let plaintext = open_authorized(
             &store,
             slot,
-            |policy, scope| {
+            |policy, scope, _, _| {
                 live_manifest(
                     root,
                     python,
@@ -292,10 +292,46 @@ pub fn run(root: &Path, python: &Path, slot: &str) -> Result<()> {
     open().map_err(|_| REJECTED)
 }
 
+/// Native owner adapter. The caller must authenticate live authority and
+/// validate the engine receipt before the protected codec can run.
+pub fn open_native(
+    store: &Store,
+    slot: &str,
+    authority: impl FnOnce(&Value, &Value, &Value, &Value, &[u8]) -> Result<Vec<u8>>,
+    codec: impl FnOnce(&[&[u8]]) -> Result<Zeroizing<Vec<u8>>>,
+) -> Result<Zeroizing<Vec<u8>>> {
+    open_authorized(
+        store,
+        slot,
+        |policy, scope, release, plan| {
+            let wire = store.read_bounded(&format!("{slot}.receipt"), CONTROL)?;
+            authority(policy, scope, release, plan, &wire)
+        },
+        |pair, (evaluation, blob)| {
+            let local = lookup(Path::new("/usr/bin/secret-tool"), slot)?;
+            let sealed = store.read(&format!("{slot}.key"))?;
+            let size = (sealed.len() as u64).to_le_bytes();
+            let bytes = codec(&[
+                &*local,
+                &context(slot, false),
+                &evaluation,
+                &blob,
+                &size,
+                &sealed,
+                pair,
+            ])?;
+            if bytes.len() != 2 {
+                return Err(REJECTED);
+            }
+            Ok(bytes)
+        },
+    )
+}
+
 fn open_authorized(
     store: &Store,
     slot: &str,
-    authority: impl FnOnce(&Value, &Value) -> Result<Vec<u8>>,
+    authority: impl FnOnce(&Value, &Value, &Value, &Value) -> Result<Vec<u8>>,
     open_pair: impl FnOnce(&[u8], ([u8; 32], [u8; 32])) -> Result<Zeroizing<Vec<u8>>>,
 ) -> Result<Zeroizing<Vec<u8>>> {
     let read = |suffix: &str| store.read_bounded(&format!("{slot}.{suffix}"), CONTROL);
@@ -311,7 +347,7 @@ fn open_authorized(
         &read("release-signature")?,
         now,
     )?;
-    let manifest = authority(&policy, &manifest_scope(&release)?)?;
+    let manifest = authority(&policy, &manifest_scope(&release)?, &release, &owner.plan)?;
     let pair = store.read_bounded(&format!("{slot}.ciphertext"), MAX_PAIR)?;
     let binding = output_binding(
         &release,

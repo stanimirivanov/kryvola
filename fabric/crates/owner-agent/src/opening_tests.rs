@@ -220,7 +220,7 @@ fn authorization_rejects_substitution_and_rechecks_revocation() {
         open_authorized(
             &store,
             SLOT,
-            |_, _| Err(REJECTED),
+            |_, _, _, _| Err(REJECTED),
             |_, _| panic!("opened without authority")
         )
         .is_err()
@@ -231,7 +231,7 @@ fn authorization_rejects_substitution_and_rechecks_revocation() {
         let plaintext = open_authorized(
             &store,
             SLOT,
-            |_, request| {
+            |_, request, _, _| {
                 assert_eq!(request, &scope);
                 admissions.set(admissions.get() + 1);
                 Ok(manifest.clone())
@@ -250,7 +250,7 @@ fn authorization_rejects_substitution_and_rechecks_revocation() {
         open_authorized(
             &store,
             SLOT,
-            |_, _| panic!("authority called after revocation"),
+            |_, _, _, _| panic!("authority called after revocation"),
             |_, _| panic!("opened after revocation")
         )
         .is_err()
@@ -372,7 +372,7 @@ server.handle_request()
     let opened = open_authorized(
         &store,
         SLOT,
-        |_, scope| live_manifest(dir.path(), &python, SLOT, &policy, scope, &"a".repeat(64)),
+        |_, scope, _, _| live_manifest(dir.path(), &python, SLOT, &policy, scope, &"a".repeat(64)),
         |pair, binding| decrypt(&store, SLOT, &python, &WRAP, pair, binding),
     )
     .unwrap();
@@ -382,7 +382,14 @@ server.handle_request()
         open_authorized(
             &store,
             SLOT,
-            |_, scope| live_manifest(dir.path(), &python, SLOT, &policy, scope, &"a".repeat(64)),
+            |_, scope, _, _| live_manifest(
+                dir.path(),
+                &python,
+                SLOT,
+                &policy,
+                scope,
+                &"a".repeat(64)
+            ),
             |_, _| panic!("opened without a reachable authority")
         )
         .is_err()
