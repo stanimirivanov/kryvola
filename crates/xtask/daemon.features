@@ -1,0 +1,6 @@
+bitflags v2.13.2|std
+blake3 v1.8.7|default,std
+constant_time_eq v0.4.2|std
+linux-raw-sys v0.12.1|auxvec,elf,errno,general,if_ether,ioctl,net,netlink,no_std,prctl,xdp
+rustix v1.1.5|alloc,default,net,process,std
+shlex v2.0.1|default,std
