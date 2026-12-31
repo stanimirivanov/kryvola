@@ -986,7 +986,9 @@ name = "kryvola-daemon"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "kryvola-protocol",
  "rustix",
+ "serde_json",
  "tempfile",
 ]
 

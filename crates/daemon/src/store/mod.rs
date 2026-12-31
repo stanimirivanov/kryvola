@@ -1,5 +1,7 @@
 //! Linux staging on a private, service-managed local filesystem. Nothing
 //! acquires a name or becomes readable through the store during upload.
+mod publication;
+pub use publication::Verified;
 use rustix::{
     fs::{self, CWD, Mode, OFlags, ResolveFlags},
     process::geteuid,
@@ -93,7 +95,7 @@ impl Store {
             file,
             reservation,
             written: 0,
-            index: 0,
+            lengths: Vec::new(),
         })
     }
 }
@@ -115,12 +117,12 @@ pub struct Upload<'a> {
     file: File,
     reservation: Reservation<'a>,
     written: u64,
-    index: u64,
+    lengths: Vec<u64>,
 }
 
 /// Opaque handoff to publication. Retains the descriptor and quota together.
 pub struct Staged<'a> {
-    _upload: Upload<'a>,
+    upload: Upload<'a>,
 }
 
 impl<'a> Upload<'a> {
@@ -131,7 +133,7 @@ impl<'a> Upload<'a> {
         expected: [u8; 32],
         mut body: UnixStream,
     ) -> io::Result<Self> {
-        if self.index >= MAX_CHUNKS
+        if self.lengths.len() as u64 >= MAX_CHUNKS
             || !(1..=MAX_CHUNK).contains(&length)
             || length > self.reservation.length - self.written
         {
@@ -140,7 +142,7 @@ impl<'a> Upload<'a> {
         let deadline = Instant::now() + IO_TIMEOUT;
         let mut hash = blake3::Hasher::new();
         hash.update(b"kryvola/chunk/v1\0")
-            .update(&self.index.to_le_bytes())
+            .update(&(self.lengths.len() as u64).to_le_bytes())
             .update(&length.to_le_bytes());
         let mut buf = [0; 65536];
         let mut left = length as usize;
@@ -166,7 +168,7 @@ impl<'a> Upload<'a> {
             return Err(invalid());
         }
         self.written += length;
-        self.index += 1;
+        self.lengths.push(length);
         Ok(self)
     }
 
@@ -175,6 +177,6 @@ impl<'a> Upload<'a> {
         if self.written != self.reservation.length {
             return Err(invalid());
         }
-        Ok(Staged { _upload: self })
+        Ok(Staged { upload: self })
     }
 }
