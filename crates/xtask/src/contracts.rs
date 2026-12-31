@@ -27,11 +27,11 @@ const EXTERNAL: [(&str, &str); 3] = [
     ),
 ];
 
-fn sha(bytes: &[u8]) -> String {
+pub(super) fn sha(bytes: &[u8]) -> String {
     hex::encode(digest(&SHA256, bytes))
 }
 
-fn real(path: &Path) -> io::Result<()> {
+pub(super) fn real(path: &Path) -> io::Result<()> {
     for part in path.ancestors().filter(|p| !p.as_os_str().is_empty()) {
         match part.symlink_metadata() {
             Ok(meta) if meta.is_symlink() => return Err(io::Error::other("linked projection")),

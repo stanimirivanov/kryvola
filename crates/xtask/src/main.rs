@@ -1,5 +1,6 @@
 //! Inspect production edges per package, without unifying workspace test features.
 mod contracts;
+mod foundation;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -90,11 +91,13 @@ fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = if args == ["roles"] {
         roles().map_err(std::io::Error::other)
+    } else if args == ["foundation"] {
+        foundation::verify()
     } else if args == ["contracts"] || args == ["contracts", "--write"] {
         contracts::contracts(args.len() == 2)
     } else {
         Err(std::io::Error::other(
-            "usage: xtask roles | contracts [--write]",
+            "usage: xtask roles | foundation | contracts [--write]",
         ))
     };
     match result {

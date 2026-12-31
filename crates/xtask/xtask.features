@@ -1,4 +1,5 @@
 hex v0.4.3|alloc,default,std
+libc v0.2.192|default,std
 memchr v2.8.4|alloc,std
 ring v0.17.14|alloc,default,dev_urandom_fallback
 serde_core v1.0.230|std
