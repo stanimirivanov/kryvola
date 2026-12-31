@@ -11,5 +11,9 @@ workspace = true
 
 [dependencies]
 kryvola-owner-crypto = { path = "../../engines/crates/owner-crypto" }
-rustix = { version = "=1.1.5", features = ["process"] }
+kryvola-owner-agent = { path = "../../fabric/crates/owner-agent" }
 zeroize = "=1.9.1"
+
+[dev-dependencies]
+blake3 = "=1.8.7"
+tempfile = "=3.27.0"

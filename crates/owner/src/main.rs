@@ -1,6 +1,6 @@
 //! Local owner binary. Only the private codec child handles the native client key.
 mod codec;
-use rustix::process::{self, DumpableBehavior, Resource, Rlimit};
+mod custody;
 use std::{
     io::{Read, Write},
     process::{Command, ExitCode, Stdio},
@@ -10,18 +10,6 @@ use std::{
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, ()>;
-
-fn protect() -> Result<()> {
-    process::setrlimit(
-        Resource::Core,
-        Rlimit {
-            current: Some(0),
-            maximum: Some(0),
-        },
-    )
-    .map_err(|_| ())?;
-    process::set_dumpable_behavior(DumpableBehavior::NotDumpable).map_err(|_| ())
-}
 
 fn capture(
     mut command: Command,
@@ -101,24 +89,26 @@ fn self_test() -> Result<()> {
     Ok(())
 }
 
-fn run() -> Result<()> {
-    protect()?;
-    let mut args = std::env::args_os().skip(1);
-    match (args.next().as_deref(), args.next(), args.next()) {
-        (Some(mode), Some(op), None) if mode == "--codec" => codec::run(op.to_str().ok_or(())?),
-        (Some(mode), None, None) if mode == "self-test" => self_test(),
-        _ => Err(()),
+fn run() -> std::result::Result<(), &'static str> {
+    kryvola_owner_agent::protect()?;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [mode, op] if mode == "--codec" => {
+            codec::run(op.to_str().ok_or("OWNER_ARGUMENT")?).map_err(|_| "OWNER_CODEC_FAILED")
+        }
+        [mode] if mode == "self-test" => self_test().map_err(|_| "OWNER_CODEC_FAILED"),
+        [action, root, slot] => custody::run(action, root.as_ref(), slot),
+        _ => Err("OWNER_ARGUMENT"),
     }
 }
 
 fn main() -> ExitCode {
     std::panic::set_hook(Box::new(|_| {}));
-    if run().is_ok() {
-        ExitCode::SUCCESS
-    } else {
-        eprintln!("OWNER_CODEC_FAILED");
-        ExitCode::FAILURE
+    if let Err(code) = run() {
+        eprintln!("{code}");
+        return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
 }
 
 #[cfg(test)]

@@ -65,3 +65,11 @@ start a disposable unlocked Secret Service session. Point
 `cargo test --locked -p kryvola-owner-agent --test custody live_owner_recovery -- --ignored`.
 This test provisions temporary wrapping entries. It requires a disposable
 session and tests actual pre-recovery ciphertext against the restored key.
+
+## Native development client
+
+The [native owner](../../crates/owner/README.md) shares this store, Secret
+Service attributes and sealed formats. Its custody commands omit the
+Python argument. It can restore a Fabric backup and Fabric can restore
+its backup. Keep the same slot and use a fresh destination wrapping key
+in either direction. The installed M1 agent remains available for rollback.
