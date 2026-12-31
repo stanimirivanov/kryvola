@@ -21,10 +21,9 @@ Platform's conformance extra installs Fabric from this checkout.
 [Packaging and historical replay](docs/migration/packages.md) explains how to
 verify the installed wheels and replay the original published inputs.
 
-After editing a contract, run `./kryvola contracts` once. It regenerates and
-stages the same outputs for all consumers. Native regeneration uses the
-existing pinned Docker build when its inputs change. Commit the authored
-changes and generated outputs together.
+Use `./kryvola contracts` to restore all consumer copies from the
+[frozen contracts](docs/migration/contracts.md). This uses locked Rust
+tooling and prints the package inventory. It will refuse changed inputs.
 
 `./kryvola candidate` assembles a local development candidate from a clean
 committed tree using the existing package builders. `./kryvola dev infer` runs
