@@ -72,20 +72,23 @@ fn check_files(code: &mut u8) -> io::Result<()> {
     let entries = fs::read_dir("/")?
         .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
         .collect::<io::Result<Vec<_>>>()?;
-    for (i, name) in [
-        "home", "root", "usr", "lib", "bin", "opt", "mnt", "srv", "media", "sbin", "boot", "lib64",
-    ]
-    .iter()
-    .enumerate()
-    {
-        if entries.iter().any(|e| e == name) {
-            *code = 60 + i as u8;
-            break;
-        }
+    // ProtectHome can create a masked /root mount point in an empty root.
+    // Accept only an inaccessible directory, never a readable home.
+    if entries.iter().any(|entry| entry == "root") {
+        *code = 46;
+        require(
+            fs::symlink_metadata("/root")?.is_dir()
+                && matches!(fs::read_dir("/root"),Err(e) if e.kind()==io::ErrorKind::PermissionDenied),
+        )?;
     }
+    *code = 33;
     require(isolated(
         &fds,
-        &entries.iter().map(String::as_str).collect::<Vec<_>>(),
+        &entries
+            .iter()
+            .map(String::as_str)
+            .filter(|name| *name != "root")
+            .collect::<Vec<_>>(),
     ))?;
     *code = 34;
     for name in [

@@ -53,7 +53,7 @@ and provides a separate identity, private network and bounded scratch tmpfs.
 
 The [hosted fixture](../../.github/workflows/worker.yml) stages the template
 only in the disposable runner's runtime directory. It requires three starts
-and checks peer identity and the readiness exchange. Exit codes 20, 21 (or 30–71) and
+and checks peer identity and the readiness exchange. Exit codes 20, 21 (or 30–46) and
 22 indicate process limits, filesystem isolation and IPC failure respectively.
 An ordinary launch must fail. No production service is installed or enabled.
 This probe does not qualify native evaluation or retire M1 evidence.
