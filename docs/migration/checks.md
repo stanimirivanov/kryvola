@@ -39,3 +39,25 @@ need Linux Docker, the pinned historical downloads and GitHub read access.
 They exercise published M1 inputs. The installed same-checkout qualification
 still binds its own candidate and suite evidence separately. No checkout
 check grants release permission.
+
+## Rust product workspace
+
+Use Rust 1.98.1 with rustfmt and Clippy. The entrypoint suite runs
+`cargo fmt --all -- --check`,
+`cargo clippy --locked --workspace --all-targets -- -D warnings` and
+`cargo test --locked --workspace` at the checkout root. The root lock covers
+only product workspace members. Run the existing reference checks from their
+component directories with their own locks.
+
+To inspect role boundaries alone, run `cargo run --locked -p xtask -- roles`.
+It resolves each member separately on the host, including normal and build
+dependencies. Package names identify roles even for renamed dependencies.
+Reserve `owner`, `owner-*`, `sdk` (also with a `kryvola-` prefix) and
+`kryvola` for the owner domain. Review any new feature grants when adding
+members. The initial workspace contains only xtask and grants no features.
+
+The reference CPU evaluator and owner crypto use TFHE 1.8.1 with integer,
+shortint, software-prng and zk-pok resolved on Linux. Only the evaluator's
+test graph includes owner crypto. Keep those reference workspaces separate
+until the corresponding callers move. Recheck each graph from its directory
+with `cargo tree --locked -e normal,build --prefix none --format '{p}|{f}'`.

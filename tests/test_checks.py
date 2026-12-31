@@ -286,3 +286,25 @@ class HostedInventoryTests(unittest.TestCase):
             self.assertNotEqual(
                 verify([n for n in expected if n != "ml-full"]).returncode, 0
             )
+
+
+class ProductWorkspaceTests(unittest.TestCase):
+    def test_workspace_gates(self):
+        for args in (
+            ("fmt", "--all", "--", "--check"),
+            (
+                "clippy",
+                "--locked",
+                "--workspace",
+                "--all-targets",
+                "--",
+                "-D",
+                "warnings",
+            ),
+            ("test", "--locked", "--workspace"),
+        ):
+            subprocess.run(["cargo", *args], cwd=checks.ROOT, check=True, timeout=600)
+
+    def test_product_inputs_run_entrypoint(self):
+        for path in ("Cargo.toml", "Cargo.lock", "crates/xtask/src/main.rs"):
+            self.assertEqual(checks.select([path]), ("entrypoint",))
