@@ -144,7 +144,7 @@ mod tests;
 /// binds its owner account to one tenant and principal. No tenant, role or
 /// signer is accepted from a remote request.
 pub fn serve_local(db: &mut Database, peer: Peer, tenant: &str, owner: &str) -> io::Result<()> {
-    route(db, peer, tenant, owner, None)
+    route(db, peer, tenant, owner, None, None)
 }
 
 pub fn serve_request(
@@ -155,7 +155,30 @@ pub fn serve_request(
     store: &crate::store::Store,
     policy: &crate::admission::ComputePolicy<'_>,
 ) -> io::Result<()> {
-    route(db, peer, tenant, owner, Some((store, policy)))
+    route(db, peer, tenant, owner, Some((store, policy)), None)
+}
+
+use crate::runner::Runtime;
+use ring::signature::Ed25519KeyPair;
+
+impl Runtime<'_> {
+    pub fn serve(
+        &self,
+        db: &mut Database,
+        peer: Peer,
+        tenant: &str,
+        store: &crate::store::Store,
+        signer: Option<&Ed25519KeyPair>,
+    ) -> io::Result<()> {
+        route(
+            db,
+            peer,
+            tenant,
+            self.compute.trust.signer,
+            Some((store, &self.compute)),
+            signer.map(|s| (self, s)),
+        )
+    }
 }
 
 fn route(
@@ -164,6 +187,7 @@ fn route(
     tenant: &str,
     owner: &str,
     submission: Option<(&crate::store::Store, &crate::admission::ComputePolicy<'_>)>,
+    authority: Option<(&Runtime<'_>, &Ed25519KeyPair)>,
 ) -> io::Result<()> {
     use crate::peer::{Role, Scope, identifier};
     let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
@@ -186,6 +210,10 @@ fn route(
         Ok(())
     };
     read(&mut header)?;
+    if header == [8, 1] && peer.role() == Role::Owner {
+        let (runtime, signer) = authority.ok_or_else(denied)?;
+        return runtime.receive_release(db, tenant, signer, stream.try_clone()?);
+    }
     if let [code @ 4..=6, 1] = header {
         let (store, policy) = submission.ok_or_else(denied)?;
         if peer.role() != Role::Owner || policy.trust.signer != owner {

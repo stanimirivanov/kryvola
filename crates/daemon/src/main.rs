@@ -4,10 +4,10 @@ use kryvola_daemon::{
     db::Database,
     peer::{Accounts, Listener},
     runner::Runtime,
-    serve_request,
     store::{Store, inputs::ComputePolicy},
 };
 use kryvola_protocol::Trust;
+use ring::signature::{Ed25519KeyPair, KeyPair};
 use std::{
     io::{self, Read},
     path::Path,
@@ -30,7 +30,9 @@ fn run() -> Option<()> {
     let config: serde_json::Value = serde_json::from_slice(&raw).ok()?;
     let text = |k: &str| config[k].as_str();
     let key = |k: &str| Some(*blake3::Hash::from_hex(text(k)?).ok()?.as_bytes());
-    if config.as_object()?.len() != 16 || text("profile")? != "local-development" {
+    if config.as_object()?.len() != 16 + usize::from(config.get("release_seed").is_some())
+        || text("profile")? != "local-development"
+    {
         return None;
     }
     let owner = key("owner_public")?;
@@ -43,6 +45,19 @@ fn run() -> Option<()> {
     {
         return None;
     }
+    let signer = if config.get("release_seed").is_some() {
+        let seed = key("release_seed")?;
+        if [engine, owner, release, [0; 32]].contains(&seed) {
+            return None;
+        }
+        let pair = Ed25519KeyPair::from_seed_unchecked(&seed).ok()?;
+        if pair.public_key().as_ref() != release {
+            return None;
+        }
+        Some(pair)
+    } else {
+        None
+    };
     let runtime = Runtime {
         compute: ComputePolicy {
             trust: Trust {
@@ -69,7 +84,7 @@ fn run() -> Option<()> {
         admin: uid("admin_uid")?,
     };
     let tenant = text("tenant")?.to_owned();
-    let principal = text("owner")?.to_owned();
+
     let root = Path::new(root);
     let store = Store::open(root, 1 << 30).ok()?;
     let mut db = Database::open(root).ok()?;
@@ -77,20 +92,19 @@ fn run() -> Option<()> {
     let listener = Listener::bind(Path::new(text("control")?), accounts).ok()?;
     std::thread::scope(|scope| {
         let store_ref = &store;
-        let policy = &runtime.compute;
+        let authority = &runtime;
         std::thread::Builder::new()
             .name("control".into())
             .spawn_scoped(scope, move || {
                 loop {
                     match listener.accept() {
                         Ok(peer) => {
-                            let _ = serve_request(
+                            let _ = authority.serve(
                                 &mut controls,
                                 peer,
                                 &tenant,
-                                &principal,
                                 store_ref,
-                                policy,
+                                signer.as_ref(),
                             );
                         }
                         Err(e)
