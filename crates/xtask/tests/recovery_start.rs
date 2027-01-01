@@ -1,3 +1,4 @@
+mod support;
 use serde_json::{Value, json};
 
 #[test]
@@ -36,52 +37,15 @@ fn valid(row: &Value) -> bool {
 #[test]
 #[ignore = "live disposable user systemd manager"]
 fn qualify_start() {
-    let reference: Value =
-        serde_json::from_str(include_str!("../../../tests/m15_cases.json")).unwrap();
-    let result = std::process::Command::new(env!("CARGO"))
-        .args([
-            "test",
-            "--locked",
-            "-p",
-            "kryvola-daemon",
-            "--lib",
-            "recovery_start::campaign",
-            "--",
-            "--ignored",
-            "--nocapture",
-        ])
-        .output()
-        .unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let mut cases = std::collections::BTreeSet::new();
     let mut identities = std::collections::BTreeSet::new();
-    for line in String::from_utf8(result.stdout).unwrap().lines() {
-        let Some((_, raw)) = line.split_once("RECOVERY_START ") else {
-            continue;
-        };
-        let row: Value = serde_json::from_str(raw).unwrap();
-        assert!(valid(&row), "{row}");
-        let name = row["case"].as_str().unwrap();
-        assert!(cases.insert(name.to_owned()));
-        assert!(identities.insert(row["invocation"].to_string()));
-        let target = reference["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|r| r["id"] == format!("recovery/{name}"))
-            .unwrap();
-        assert_eq!(target["outcome"]["outcome"], row["state"]);
-        assert_eq!(target["outcome"]["disclosures"], row["disclosures"]);
-        println!("{row}");
-    }
-    for kind in ["duplicate", "lost", "reordered", "bridge"] {
-        for side in ["before", "after"] {
-            assert!(cases.remove(&format!("{kind}-{side}")));
-        }
-    }
-    assert!(cases.is_empty());
+    support::qualify(
+        "recovery_start::campaign",
+        "RECOVERY_START ",
+        "state",
+        ["duplicate", "lost", "reordered", "bridge"],
+        |row| {
+            assert!(valid(row), "{row}");
+            assert!(identities.insert(row["invocation"].to_string()));
+        },
+    );
 }

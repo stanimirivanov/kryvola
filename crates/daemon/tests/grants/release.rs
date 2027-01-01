@@ -376,3 +376,6 @@ fn local_release_requires_the_selected_unit_and_independent_approval() {
 
 #[path = "recovery_start.rs"]
 mod recovery_start;
+
+#[path = "recovery_finish.rs"]
+mod recovery_finish;
