@@ -8,6 +8,7 @@ use serde_json::Value;
 
 pub fn initialize(tx: &Transaction<'_>) -> Result<()> {
     crate::admission::initialize(tx)?;
+    super::retention::initialize(tx)?;
     tx.execute_batch(
         "
  CREATE TABLE IF NOT EXISTS inputs(
@@ -57,6 +58,9 @@ impl Principal<'_> {
             {
                 return Err(Error::InvalidQuery);
             }
+            super::retention::check_store(tx, staged.upload.reservation.store, true)?;
+            // Reclaiming a live, owner-retried upload must be impossible.
+            tx.execute("DELETE FROM abandoned WHERE digest=?1", [&id])?;
             tx.execute(
                 "INSERT INTO inputs(digest,tenant,principal,reference,manifest)
  VALUES(?1,?2,?3,?4,?5) ON CONFLICT(digest) DO NOTHING",
@@ -120,6 +124,7 @@ pub fn reconcile(db: &mut Database, store: &Store, after: i64) -> Result<Progres
     };
     for (seq, id, bytes) in entries {
         progress.last_sequence = seq;
+        db.write(|tx| super::retention::check_store(tx, store, false))?;
         if store.recover(&id, &bytes).is_err() {
             progress.unresolved += 1;
             continue;

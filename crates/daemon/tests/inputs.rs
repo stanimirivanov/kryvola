@@ -345,3 +345,115 @@ fn signed_admission_requires_both_files_and_commits_pins_with_work() {
         assert_eq!(counts(&mut db), (1, 1, 2));
     }
 }
+
+use kryvola_daemon::store::retention::{Mode, scan};
+
+#[test]
+fn report_only_and_repeated_sweep() {
+    let (dir, mut db, store, reference, m) = fixture();
+    let id = OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    assert_eq!(scan(&mut db, 0).unwrap().eligible(), 0);
+    let foreign = Principal {
+        identity: "foreign",
+        ..OWNER
+    };
+    assert!(foreign.abandon(&mut db, &id).is_err());
+    OWNER.abandon(&mut db, &id).unwrap();
+    let batch = scan(&mut db, 0).unwrap();
+    assert_eq!(batch.eligible(), 1);
+    assert_eq!(batch.apply(&mut db, &store, Mode::default()).unwrap(), 0);
+    assert!(dir.path().join(&id).exists());
+    assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 1);
+    assert!(!dir.path().join(&id).exists());
+    assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 0);
+    assert_eq!(scan(&mut db, 0).unwrap().eligible(), 0);
+}
+
+#[test]
+fn late_pins_survive_restart_and_invalidate_scan() {
+    let (dir, mut db, store, reference, m) = fixture();
+    let id = OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    OWNER.abandon(&mut db, &id).unwrap();
+    let batch = scan(&mut db, 0).unwrap();
+    assert_eq!(batch.eligible(), 1);
+    let mut writer = Database::open(dir.path()).unwrap();
+    writer.write(|tx|tx.execute_batch("INSERT INTO operations SELECT tenant,'op','key',principal,reference,'test',x'00' FROM inputs")).unwrap();
+    for kind in ["workflow", "selected", "disclosed", "owner"] {
+        writer
+            .write(|tx| {
+                tx.execute(
+                    "INSERT INTO pins VALUES ('tenant-1','op',?1,?2,'0')",
+                    [&id, kind],
+                )
+            })
+            .unwrap();
+        drop(db);
+        db = Database::open(dir.path()).unwrap();
+        assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 0);
+        assert_eq!(scan(&mut db, 0).unwrap().eligible(), 0);
+        assert!(dir.path().join(&id).exists());
+        writer
+            .write(|tx| tx.execute("DELETE FROM pins", []))
+            .unwrap();
+    }
+    OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 0);
+    assert!(dir.path().join(&id).exists());
+}
+
+#[test]
+fn interrupted_sweep_is_resumable_and_scans_are_bounded() {
+    let (dir, mut db, store, reference, mut m) = fixture();
+    for i in 1..=5 {
+        m["shape"] = json!([i.to_string()]);
+        let id = OWNER
+            .upload(&mut db, stage(&store), &reference, &canonical(&m))
+            .unwrap();
+        OWNER.abandon(&mut db, &id).unwrap();
+    }
+    let batch = scan(&mut db, 0).unwrap();
+    assert_eq!(batch.eligible(), 4);
+    assert_eq!(scan(&mut db, batch.cursor()).unwrap().eligible(), 1);
+    db.write(|tx|tx.execute_batch("CREATE TEMP TRIGGER fail BEFORE DELETE ON tombstones BEGIN SELECT RAISE(ABORT,'test'); END")).unwrap();
+    assert!(batch.apply(&mut db, &store, Mode::Authorized).is_err());
+    drop(db);
+    let mut db = Database::open(dir.path()).unwrap();
+    for _ in 0..3 {
+        scan(&mut db, 0)
+            .unwrap()
+            .apply(&mut db, &store, Mode::Authorized)
+            .unwrap();
+    }
+    assert_eq!(scan(&mut db, 0).unwrap().eligible(), 0);
+    assert_eq!(
+        db.write(|tx| tx.query_row("SELECT count(*) FROM inputs", [], |r| r.get::<_, i64>(0)))
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn sweep_refuses_another_store_with_identical_bytes() {
+    let (_first, mut db, store, reference, m) = fixture();
+    let id = OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    let (other, mut another, wrong, reference, m) = fixture();
+    assert_eq!(
+        OWNER
+            .upload(&mut another, stage(&wrong), &reference, &canonical(&m))
+            .unwrap(),
+        id
+    );
+    OWNER.abandon(&mut db, &id).unwrap();
+    let batch = scan(&mut db, 0).unwrap();
+    assert!(batch.apply(&mut db, &wrong, Mode::Authorized).is_err());
+    assert!(other.path().join(&id).exists());
+    assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 1);
+}
