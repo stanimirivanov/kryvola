@@ -11,12 +11,14 @@ bytecount v0.6.9|runtime-dispatch-simd
 constant_time_eq v0.4.2|std
 data-encoding v2.11.1|alloc,default,std
 email_address v0.2.10|alloc,default,serde,serde_support,std
+fallible-iterator v0.3.0|alloc,default
 fancy-regex v0.19.2|default,perf,std,unicode,variable-lookbehinds
 fluent-uri v0.4.1|alloc,default,impl-error,serde,std
 fraction v0.17.0|num-bigint,with-bigint
 hashbrown v0.17.2|allocator-api2,default,default-hasher,equivalent,inline-more,raw-entry
 jsonschema-value v0.60.2|default,serde_json
 libc v0.2.192|default,std
+libsqlite3-sys v0.41.0|bundled,bundled_bindings,cc,default,min_sqlite_version_3_45_3,pkg-config,vcpkg
 linux-raw-sys v0.12.1|auxvec,elf,errno,general,if_ether,ioctl,net,netlink,no_std,prctl,xdp
 lock_api v0.4.14|atomic_usize,default
 memchr v2.8.4|alloc,default,std
@@ -38,6 +40,7 @@ regex v1.13.2|default,perf,perf-backtrack,perf-cache,perf-dfa,perf-inline,perf-l
 regex-automata v0.4.19|alloc,dfa-onepass,dfa-search,hybrid,meta,nfa,nfa-backtrack,nfa-pikevm,nfa-thompson,perf,perf-inline,perf-literal,perf-literal-multisubstring,perf-literal-substring,std,syntax,unicode,unicode-age,unicode-bool,unicode-case,unicode-gencat,unicode-perl,unicode-script,unicode-segment,unicode-word-boundary
 regex-syntax v0.8.12|default,std,unicode,unicode-age,unicode-bool,unicode-case,unicode-gencat,unicode-perl,unicode-script,unicode-segment
 ring v0.17.14|alloc,default,dev_urandom_fallback
+rusqlite v0.44.0|bundled,modern_sqlite
 rustix v1.1.5|alloc,default,fs,net,process,std
 serde v1.0.230|alloc,default,derive,serde_derive,std
 serde_core v1.0.230|alloc,result,std
