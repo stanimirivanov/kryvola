@@ -25,7 +25,7 @@ fn manifest_id(bytes: &[u8]) -> String {
 const ELEMENT_MAX: usize = 1 << 20;
 
 // Check the child output without deserializing native objects in the parent.
-fn check_pair(mut bytes: &[u8]) -> Result<(), Error> {
+pub fn check_pair(mut bytes: &[u8]) -> Result<(), Error> {
     for _ in 0..2 {
         let (len, rest) = bytes.split_first_chunk::<8>().ok_or(Error::Format)?;
         let n = u64::from_le_bytes(*len);

@@ -994,6 +994,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kryvola-cpu-evaluator"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "tfhe",
+]
+
+[[package]]
 name = "kryvola-daemon"
 version = "0.1.0"
 dependencies = [
@@ -1089,6 +1097,7 @@ name = "kryvola-worker"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "kryvola-cpu-evaluator",
  "kryvola-protocol",
  "ring",
  "rustix",
