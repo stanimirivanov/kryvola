@@ -1,5 +1,7 @@
 # M1 compromised-worker qualification
 
+> Historical M1 cluster and Compose evidence only. For the Rust local profile, see [installed isolation qualification](../../deploy/local/README.md#installed-isolation-qualification).
+
 Use the existing Linux x86_64/rootful local Docker prerequisites from
 [M1 composition](m1-composition.md), with the locked development environment. Never use a
 production Docker daemon or Kubernetes context.

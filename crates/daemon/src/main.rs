@@ -99,13 +99,19 @@ fn run() -> Option<()> {
                 loop {
                     match listener.accept() {
                         Ok(peer) => {
-                            let _ = authority.serve(
+                            #[cfg(feature = "status-probe")]
+                            let role = peer.role();
+                            let _result = authority.serve(
                                 &mut controls,
                                 peer,
                                 &tenant,
                                 store_ref,
                                 signer.as_ref(),
                             );
+                            #[cfg(feature = "status-probe")]
+                            if let Err(error) = _result {
+                                eprintln!("ISOLATION {role:?} {:?}", error.kind());
+                            }
                         }
                         Err(e)
                             if matches!(
