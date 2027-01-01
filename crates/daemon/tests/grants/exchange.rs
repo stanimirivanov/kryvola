@@ -110,10 +110,24 @@ fn run(case: Case) {
         if case == Case::Cancelled {
             operation().cancel(&mut other, "stop").unwrap();
         }
-        remote
-            .write_all(&tokens[if case == Case::WrongWrite { 1 } else { 2 }])
-            .unwrap();
-        if matches!(case, Case::Cancelled | Case::WrongWrite) {
+        let sent = remote.write_all(&tokens[if case == Case::WrongWrite { 1 } else { 2 }]);
+        if case == Case::Cancelled {
+            // Cancellation can win at the daemon's final input EOF check.
+            // Closing with a queued grant resets the stream on Linux.
+            if let Err(e) = sent {
+                assert!(matches!(
+                    e.kind(),
+                    io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+                ));
+            }
+            match remote.read(&mut [0]) {
+                Ok(n) => assert_eq!(n, 0),
+                Err(e) => assert_eq!(e.kind(), io::ErrorKind::ConnectionReset),
+            }
+            return;
+        }
+        sent.unwrap();
+        if case == Case::WrongWrite {
             assert_eq!(remote.read(&mut [0]).unwrap(), 0);
             return;
         }
