@@ -1,4 +1,6 @@
 //! Trusted coordinator. Only a committed decision can leave the registry.
+#[path = "read.rs"]
+pub(crate) mod read;
 use super::{Operation, selection::Selected};
 use crate::{admission::ComputePolicy, db::Database};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
