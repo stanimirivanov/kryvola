@@ -51,6 +51,16 @@ pub struct Peer {
 }
 
 impl Peer {
+    pub(crate) fn worker(stream: UnixStream, pid: u32) -> io::Result<Self> {
+        let who = socket_peercred(&stream)?;
+        if who.pid.as_raw_pid() as u32 != pid || who.uid.as_raw() == 0 || who.uid == geteuid() {
+            return Err(denied());
+        }
+        Ok(Self {
+            role: Role::Worker,
+            stream: bounded(stream)?,
+        })
+    }
     #[cfg(test)]
     pub(crate) fn fixture(role: Role) -> (Self, UnixStream) {
         let (stream, remote) = UnixStream::pair().unwrap();

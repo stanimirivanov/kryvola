@@ -176,3 +176,81 @@ fn reservation_does_not_follow_a_new_fence() {
     assert!(unit.attach(&mut db, &mut manager).is_err());
     assert_eq!(manager.starts, 0);
 }
+
+#[test]
+fn proven_death_without_receipt_is_terminal_after_restart() {
+    let (root, mut db, lease) = fixture();
+    let mut service = Manager::default();
+    let unit = Unit::reserve(&mut db, op(), &lease, "run-1").unwrap();
+    unit.attach(&mut db, &mut service).unwrap();
+    let store = crate::store::Store::open(root.path(), 64).unwrap();
+    drop(db);
+    let mut db = Database::open(root.path()).unwrap();
+    let tick = |db: &mut Database, service: &mut Manager| {
+        crate::runner::drive(db, &store, service, |_, _, _, _, _, _| {
+            panic!("second launch")
+        })
+    };
+    tick(&mut db, &mut service).unwrap();
+    assert_eq!(op().status(&mut db).unwrap().state, "WAIT");
+    service.live = None;
+    tick(&mut db, &mut service).unwrap();
+    let mut db = Database::open(root.path()).unwrap();
+    tick(&mut db, &mut service).unwrap();
+    assert_eq!(op().status(&mut db).unwrap().state, "FAILED");
+    assert_eq!(service.starts, 1);
+    assert!(unit.attach(&mut db, &mut service).is_err());
+    assert!(
+        !db.write(|tx| op().current(tx, &lease.attempt, clock().unwrap()))
+            .unwrap()
+    );
+}
+
+#[test]
+fn restart_never_adopts_another_invocation() {
+    let (root, mut db, lease) = fixture();
+    let mut service = Manager::default();
+    let unit = Unit::reserve(&mut db, op(), &lease, "run-1").unwrap();
+    unit.attach(&mut db, &mut service).unwrap();
+    let store = crate::store::Store::open(root.path(), 64).unwrap();
+    service.live.as_mut().unwrap().invocation = "f".repeat(32);
+    let mut db = Database::open(root.path()).unwrap();
+    assert!(
+        crate::runner::drive(&mut db, &store, &mut service, |_, _, _, _, _, _| panic!(
+            "second launch"
+        ))
+        .is_err()
+    );
+    assert_eq!((service.starts, service.stops), (1, 0));
+}
+
+#[test]
+#[ignore = "requires a running user systemd manager"]
+fn live_worker_loss_fails_once_after_registry_restart() {
+    let (root, mut db, lease) = fixture();
+    let unit = Unit::reserve(&mut db, op(), &lease, "run-1").unwrap();
+    let store = crate::store::Store::open(root.path(), 64).unwrap();
+    let mut service = Systemd::UserProbe;
+    unit.attach(&mut db, &mut service).unwrap();
+    drop(db);
+    service.stop(&unit.name().unwrap()).unwrap();
+    let mut db = Database::open(root.path()).unwrap();
+    crate::runner::drive(&mut db, &store, &mut service, |_, _, _, _, _, _| {
+        panic!("restarted")
+    })
+    .unwrap();
+    assert_eq!(op().status(&mut db).unwrap().state, "FAILED");
+    assert!(unit.attach(&mut db, &mut service).is_err());
+}
+
+#[test]
+fn fresh_instances_use_installed_image_and_distinct_sockets() {
+    let unit = include_str!("../../../../deploy/local/kryvola-worker@.service");
+    for line in [
+        "RootDirectory=/var/lib/kryvola-workers/image",
+        "BindReadOnlyPaths=/run/kryvola-ipc/%i:/ipc",
+        "ProtectSystem=strict",
+    ] {
+        assert!(unit.lines().any(|entry| entry == line), "{line}");
+    }
+}

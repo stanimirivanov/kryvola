@@ -8,7 +8,7 @@ Restart=no
 TimeoutStartSec=10s
 DynamicUser=yes
 User=kryvola-worker
-RootDirectory=/var/lib/kryvola-workers/%i
+RootDirectory=/var/lib/kryvola-workers/image
 MountAPIVFS=yes
 BindReadOnlyPaths=/run/kryvola-ipc/%i:/ipc
 TemporaryFileSystem=/scratch:rw,nosuid,nodev,noexec,size=128M,mode=1777
