@@ -15,10 +15,9 @@ kryvola-protocol = { path = "../protocol" }
 serde_json = "=1.0.154"
 base64 = "=0.22.1"
 blake3 = "=1.8.7"
-rustix = { version = "=1.1.5", features = ["net"] }
+rustix = { version = "=1.1.5", features = ["net","process"] }
 
 [dev-dependencies]
 kryvola-daemon = { path = "../daemon" }
 ring = "=0.17.14"
 tempfile = "=3.27.0"
-rustix = { version = "=1.1.5", features = ["process"] }

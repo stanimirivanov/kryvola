@@ -121,3 +121,6 @@ pub fn digest(domain: &str, data: &[u8]) -> String {
         .to_hex()
         .to_string()
 }
+
+mod lifecycle;
+pub use lifecycle::State;

@@ -197,6 +197,22 @@ fn route(
         };
         return principal.receive_submission(db, store, policy, code, peer.stream().try_clone()?);
     }
+    // Scoped owner lifecycle. Keep the original local control framing for
+    // existing launchers. Never mint a grant for another tenant's handle.
+    if let [7, action @ (STATUS | CANCEL)] = header {
+        let mut size = [0];
+        read(&mut size)?;
+        if size[0] == 0 || size[0] as usize != tenant.len() {
+            return Err(denied());
+        }
+        let mut requested = vec![0; tenant.len()];
+        read(&mut requested)?;
+        if requested != tenant.as_bytes() {
+            return Err(denied());
+        }
+        read(&mut size)?;
+        header = [action, size[0]];
+    }
     let action = match (header[0], peer.role()) {
         (STATUS, Role::Owner) => Action::Status,
         (CANCEL, Role::Owner) => Action::Cancel,

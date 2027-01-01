@@ -181,7 +181,7 @@ impl Prepared {
     }
 }
 impl Client {
-    fn send(&self, code: u8, controls: &[&[u8]], data: &[u8], expect: Value) -> Result<()> {
+    pub(crate) fn connect(&self) -> Result<UnixStream> {
         use rustix::net::{self, AddressFamily, SocketAddrUnix, SocketFlags, SocketType};
         // A full AF_UNIX listen queue must not block before the I/O deadline.
         let fd = net::socket_with(
@@ -193,7 +193,7 @@ impl Client {
         .map_err(|_| Unavailable)?;
         let addr = SocketAddrUnix::new(&self.socket).map_err(|_| InvalidRequest)?;
         net::connect(&fd, &addr).map_err(|_| Unavailable)?;
-        let mut s = UnixStream::from(fd);
+        let s = UnixStream::from(fd);
         s.set_nonblocking(false).map_err(|_| Unavailable)?;
         if matches!(self.daemon_uid, 0 | u32::MAX)
             || rustix::net::sockopt::socket_peercred(&s)
@@ -204,6 +204,10 @@ impl Client {
         {
             return Err(RuntimeCode::Forbidden);
         }
+        Ok(s)
+    }
+    fn send(&self, code: u8, controls: &[&[u8]], data: &[u8], expect: Value) -> Result<()> {
+        let mut s = self.connect()?;
         let end = Instant::now() + Duration::from_secs(30);
         let remaining = || {
             end.checked_duration_since(Instant::now())
