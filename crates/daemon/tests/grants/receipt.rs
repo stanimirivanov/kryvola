@@ -250,3 +250,6 @@ fn exercise(challenge: bool) {
     operation().cancel(&mut db, "cancel").unwrap();
     assert!(submit(&mut db, &policy, &wire).is_err());
 }
+
+#[path = "selection.rs"]
+mod selection;

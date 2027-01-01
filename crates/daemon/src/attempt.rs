@@ -14,6 +14,9 @@ fn integer(value: u64) -> Result<i64> {
     i64::try_from(value).map_err(|_| Error::InvalidQuery)
 }
 
+#[path = "selection.rs"]
+pub(crate) mod selection;
+
 const LEASE_MS: u64 = 30_000;
 
 pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
@@ -24,6 +27,13 @@ pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
  fence INTEGER NOT NULL, execution TEXT NOT NULL UNIQUE,
  observed INTEGER NOT NULL, expires INTEGER NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
  PRIMARY KEY(tenant,operation_id), FOREIGN KEY(tenant,operation_id) REFERENCES operations
+ ) STRICT;
+ CREATE TABLE IF NOT EXISTS selected(
+ tenant TEXT NOT NULL, operation_id TEXT NOT NULL,
+ execution TEXT UNIQUE NOT NULL REFERENCES receipts(execution),
+ upload TEXT UNIQUE NOT NULL REFERENCES executions(upload),
+ digest TEXT NOT NULL, receipt TEXT UNIQUE NOT NULL REFERENCES receipts(digest),
+ PRIMARY KEY(tenant,operation_id), FOREIGN KEY(tenant,operation_id) REFERENCES attempts
  ) STRICT;
  CREATE TABLE IF NOT EXISTS barriers(
  tenant TEXT NOT NULL, operation_id TEXT NOT NULL, fence INTEGER NOT NULL,
@@ -88,7 +98,7 @@ impl Operation<'_> {
         }
         db.write(|tx| {
             let deadline = self.deadline(tx)?;
-            if self.blocked(tx)? {
+            if self.blocked(tx)? || self.selected(tx)?.is_some() {
                 return Err(Error::InvalidQuery);
             }
             let now = clock().ok_or(Error::InvalidQuery)?;
@@ -131,7 +141,8 @@ impl Operation<'_> {
         )?;
         Ok(tx.execute(
             "UPDATE attempts SET observed=?6 WHERE tenant=?1 AND operation_id=?2
- AND epoch=?3 AND fence=?4 AND execution=?5 AND retired=0 AND observed<=?6",
+ AND epoch=?3 AND fence=?4 AND execution=?5 AND retired=0 AND observed<=?6
+ AND NOT EXISTS(SELECT 1 FROM selected WHERE tenant=?1 AND operation_id=?2)",
             params![
                 self.tenant,
                 self.id,
