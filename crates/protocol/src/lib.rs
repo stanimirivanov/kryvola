@@ -187,3 +187,52 @@ pub fn parse_manifest(bytes: &[u8]) -> Result<Value, Error> {
     }
     parse(bytes, &MANIFEST)
 }
+
+/// Decode a canonical registration and its nested canonical context.
+pub fn key_context(bytes: &[u8]) -> Result<(Value, Vec<u8>, Value), Error> {
+    static REGISTER: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+        schema(include_str!(
+            "../../../spec/generated/runtime/RegisterKeyContextRequest.schema.json"
+        ))
+    });
+    static CONTEXT: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+        schema(include_str!(
+            "../../../spec/generated/canonical/key-context.schema.json"
+        ))
+    });
+    if bytes.len() > runtime::CONTROL_BYTES {
+        return Err(Error::Format);
+    }
+    let registration = parse(bytes, &REGISTER)?;
+    let raw = decode(&registration["key_context_base64url"])?;
+    if raw.len() > 16384 {
+        return Err(Error::Format);
+    }
+    let context = parse(&raw, &CONTEXT)?;
+    let reference = &registration["key_context_ref"];
+    let digest = blake3::Hasher::new()
+        .update(b"kryvola/key-context/v1\0")
+        .update(&raw)
+        .finalize();
+    if reference["key_context_digest"] != digest.to_hex().as_str()
+        || ["tenant_scope", "key_context_id", "key_epoch"]
+            .iter()
+            .any(|field| reference[field] != context[field])
+    {
+        return Err(Error::Scope);
+    }
+    Ok((reference.clone(), raw, context))
+}
+
+/// Structural validation only. The caller must verify approval and inputs.
+pub fn admission_intent(bytes: &[u8]) -> Result<Value, Error> {
+    static REQUEST: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+        schema(include_str!(
+            "../../../spec/generated/runtime/AdmitApprovedOperationRequest.schema.json"
+        ))
+    });
+    if bytes.len() > runtime::CONTROL_BYTES {
+        return Err(Error::Format);
+    }
+    parse(bytes, &REQUEST)
+}
