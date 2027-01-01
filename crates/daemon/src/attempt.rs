@@ -226,3 +226,6 @@ impl Operation<'_> {
 #[cfg(test)]
 #[path = "../tests/attempt/mod.rs"]
 mod tests;
+
+#[path = "workflow.rs"]
+pub(crate) mod workflow;
