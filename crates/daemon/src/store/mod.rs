@@ -2,6 +2,7 @@
 //! acquires a name or becomes readable through the store during upload.
 pub mod inputs;
 mod publication;
+pub mod retention;
 pub use publication::Verified;
 use rustix::{
     fs::{self, CWD, Mode, OFlags, ResolveFlags},
