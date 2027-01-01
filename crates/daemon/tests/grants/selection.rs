@@ -120,7 +120,21 @@ fn concurrent_selection_matches_oracle() {
     let results = std::thread::scope(|s| {
         let run = |db: &mut Database, index: usize| {
             gate.wait();
-            operation().select(db, &race.store, &race.candidates[index], clock)
+            // A lock timeout has no model outcome. Retry the entire decision
+            // from a fresh transaction, never treating contention as conflict.
+            let select = |db: &mut Database| {
+                operation().select(db, &race.store, &race.candidates[index], clock)
+            };
+            let mut result = select(db);
+            for _ in 0..5 {
+                if result.as_ref().err().and_then(Error::sqlite_error_code)
+                    != Some(rusqlite::ErrorCode::DatabaseBusy)
+                {
+                    break;
+                }
+                result = select(db);
+            }
+            result
         };
         let a = s.spawn(move || run(&mut other, 0));
         let b = run(&mut race.db, 1);
@@ -129,7 +143,10 @@ fn concurrent_selection_matches_oracle() {
     let winner = usize::from(results[1].is_ok());
     let loser = 1 - winner;
     assert_eq!(results[winner].as_ref().unwrap(), &race.candidates[winner]);
-    assert!(matches!(results[loser], Err(Error::InvalidQuery)));
+    assert!(
+        matches!(results[loser], Err(Error::InvalidQuery)),
+        "{results:?}"
+    );
     // Acknowledge pending work and select are atomic. Linearize the two
     // model actions at the winning commit, before the rejected writer.
     let mut ack = race.snapshot();
@@ -279,3 +296,6 @@ fn signed_candidate_cannot_follow_a_changed_fence() {
             .is_none()
     );
 }
+
+#[path = "release.rs"]
+mod release;

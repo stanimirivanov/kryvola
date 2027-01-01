@@ -1,7 +1,9 @@
 //! Frozen v3 signed representations. Signature validity alone grants no authority.
 mod release;
 pub mod runtime;
-pub use release::{Release, Trust, release_preimage, verify_receipt, verify_release};
+pub use release::{
+    Release, Trust, release_preimage, verify_receipt, verify_release, verify_release_approval,
+};
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 use ring::signature::{ED25519, UnparsedPublicKey};

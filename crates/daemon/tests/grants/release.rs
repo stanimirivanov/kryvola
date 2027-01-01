@@ -1,0 +1,204 @@
+use super::*;
+use crate::attempt::release::{Decision, ReleasePolicy};
+use kryvola_protocol::verify_release;
+
+struct Case {
+    race: Race,
+    owner: Ed25519KeyPair,
+    engine: Ed25519KeyPair,
+    signer: Ed25519KeyPair,
+    approval: Value,
+    target: Selected,
+}
+
+impl Case {
+    fn new() -> Self {
+        let mut race = Race::new();
+        let target = race.choose(0).unwrap();
+        let raw: Vec<u8> = race
+            .db
+            .write(|tx| tx.query_row("SELECT registration FROM approvals", [], |r| r.get(0)))
+            .unwrap();
+        let reg: Value = serde_json::from_slice(&raw).unwrap();
+        let mut approval: Value = serde_json::from_slice(
+            &B64.decode(reg["approval_base64url"].as_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        approval["purpose"] = json!("RELEASE");
+        approval["expires_unix_ms"] = json!("4102444800000");
+        let key = |i| Ed25519KeyPair::from_seed_unchecked(&[i; 32]).unwrap();
+        Self {
+            race,
+            owner: key(7),
+            engine: key(8),
+            signer: key(9),
+            approval,
+            target,
+        }
+    }
+    fn wire(&self) -> Vec<u8> {
+        let (_, sig) = signed(&self.owner, &self.approval);
+        let envelope: Value = serde_json::from_slice(&B64.decode(sig).unwrap()).unwrap();
+        bytes(
+            &json!({"approval":self.approval,"assurance":"CONFIDENTIALITY_ONLY","envelope":envelope}),
+        )
+    }
+    fn commit(&mut self) -> Result<Decision> {
+        self.submit(&self.wire(), clock)
+    }
+    fn submit(&mut self, wire: &[u8], now: impl Fn() -> Option<u64>) -> Result<Decision> {
+        let policy = ReleasePolicy {
+            release: trust(&self.signer, "release-1"),
+            engine: trust(&self.engine, "engine-1"),
+            capability: &"ab".repeat(32),
+            compute: ComputePolicy {
+                trust: trust(&self.owner, "owner-1"),
+                policy_digest: &"d".repeat(64),
+                policy_epoch: "2",
+                session_epoch: "0",
+                engine_digest: &"3".repeat(64),
+            },
+        };
+        policy.commit(
+            &mut self.race.db,
+            &operation(),
+            &self.target,
+            wire,
+            |preimage| Ok(self.signer.sign(preimage).as_ref().to_vec()),
+            now,
+        )
+    }
+    fn count(&mut self) -> i64 {
+        self.race
+            .db
+            .write(|tx| tx.query_row("SELECT count(*) FROM disclosures", [], |r| r.get(0)))
+            .unwrap()
+    }
+    fn revoke(&mut self) {
+        let id = signed(&self.owner, &self.approval).0;
+        ReleasePolicy::revoke(&mut self.race.db, &id).unwrap();
+    }
+}
+
+#[test]
+fn disclosure_is_signed_pinned_and_replayed_once() {
+    let mut c = Case::new();
+    let decision = c.commit().unwrap();
+    let verified = verify_release(
+        &decision.payload,
+        &decision.signature,
+        "tenant-1",
+        &trust(&c.signer, "release-1"),
+    )
+    .unwrap();
+    assert_eq!(decision.id, verified.disclosure_id);
+    let value: Value = serde_json::from_slice(&decision.payload).unwrap();
+    assert_eq!(value["recipient"], "owner-1");
+    assert_eq!(value["receipt_digest"], c.target.receipt);
+    assert_eq!(value["output_manifest_digest"], c.target.digest);
+    c.race.db = Database::open(c.race.root.path()).unwrap();
+    assert_eq!(c.commit().unwrap(), decision);
+    assert!(
+        c.race
+            .db
+            .write(|tx| tx.execute("DELETE FROM selected", []))
+            .is_err()
+    );
+    c.approval["valid_from_unix_ms"] = json!("1");
+    assert!(c.commit().is_err());
+    c.approval["valid_from_unix_ms"] = json!("0");
+    c.revoke();
+    assert!(c.commit().is_err());
+    assert_eq!(c.count(), 1);
+}
+
+#[test]
+fn release_rechecks_current_policy_and_exact_receipt() {
+    let mut c = Case::new();
+    for (field, wrong) in [
+        ("recipient", json!("foreign")),
+        ("policy_epoch", json!("9")),
+        ("purpose", json!("COMPUTE")),
+        ("expires_unix_ms", json!("1")),
+        ("plan_digest", json!("f".repeat(64))),
+        ("session_epoch", json!("1")),
+    ] {
+        let original = c.approval[field].clone();
+        c.approval[field] = wrong;
+        assert!(c.commit().is_err(), "{field}");
+        c.approval[field] = original;
+    }
+    c.target = c.race.candidates[1].clone();
+    assert!(c.commit().is_err());
+    c.target = c.race.candidates[0].clone();
+    c.target.digest = "f".repeat(64);
+    assert!(c.commit().is_err());
+    c.target = c.race.candidates[0].clone();
+    std::mem::swap(&mut c.owner, &mut c.engine);
+    assert!(c.commit().is_err());
+    std::mem::swap(&mut c.owner, &mut c.engine);
+    c.race
+        .db
+        .write(|tx| {
+            tx.execute_batch(
+                "CREATE TRIGGER interrupt AFTER INSERT ON disclosures
+        BEGIN SELECT RAISE(ABORT,'test'); END",
+            )
+        })
+        .unwrap();
+    assert!(c.commit().is_err());
+    c.race
+        .db
+        .write(|tx| tx.execute_batch("DROP TRIGGER interrupt"))
+        .unwrap();
+    assert_eq!(c.count(), 0);
+    c.commit().unwrap();
+}
+
+#[test]
+fn revoked_before_decision_and_cancelling_writer_win() {
+    let mut c = Case::new();
+    c.revoke();
+    assert!(c.commit().is_err());
+    assert_eq!(c.count(), 0);
+    let mut c = Case::new();
+    let mut writer = Database::open(c.race.root.path()).unwrap();
+    std::thread::scope(|s| {
+        let (ready, start) = std::sync::mpsc::channel();
+        let (go, wait) = std::sync::mpsc::channel();
+        let cancel = s.spawn(move || {
+            writer.write(|tx| {
+                operation().cancel_in_test(tx)?;
+                ready.send(()).unwrap();
+                wait.recv().unwrap();
+                Ok(())
+            })
+        });
+        start.recv().unwrap();
+        assert_eq!(
+            c.commit().unwrap_err().sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DatabaseBusy)
+        );
+        go.send(()).unwrap();
+        cancel.join().unwrap().unwrap();
+    });
+    assert!(c.commit().is_err());
+    assert_eq!(c.count(), 0);
+}
+
+#[test]
+fn corrupted_owner_signature_or_expiry_during_signing_rolls_back() {
+    let mut c = Case::new();
+    let wire = c.wire();
+    let mut bad: Value = serde_json::from_slice(&wire).unwrap();
+    bad["envelope"]["signature"] = json!(B64.encode([0; 64]));
+    assert!(c.submit(&bytes(&bad), clock).is_err());
+    let now = std::cell::Cell::new(1);
+    assert!(
+        c.submit(&wire, || Some(now.replace(4102444800000)))
+            .is_err()
+    );
+    assert_eq!(c.count(), 0);
+    c.commit().unwrap();
+}
