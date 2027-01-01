@@ -30,7 +30,7 @@ fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
 
-fn directory(path: &Path) -> io::Result<File> {
+pub(crate) fn directory(path: &Path) -> io::Result<File> {
     let dir = File::from(fs::openat2(
         CWD,
         path,
@@ -42,6 +42,13 @@ fn directory(path: &Path) -> io::Result<File> {
     if !path.is_absolute() || meta.uid() != geteuid().as_raw() || meta.mode() & 0o7777 != 0o700 {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
+    // ext4, XFS and btrfs.
+    if !matches!(
+        fs::fstatfs(&dir)?.f_type as u64,
+        0xef53 | 0x58465342 | 0x9123683e
+    ) {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
     Ok(dir)
 }
 
@@ -49,13 +56,6 @@ impl Store {
     /// quota is the staging budget, independent of published content.
     pub fn open(path: &Path, quota: u64) -> io::Result<Self> {
         let root = directory(path)?;
-        // ext4, XFS and btrfs. Require O_TMPFILE support on first reservation.
-        if !matches!(
-            fs::fstatfs(&root)?.f_type as u64,
-            0xef53 | 0x58465342 | 0x9123683e
-        ) {
-            return Err(io::ErrorKind::Unsupported.into());
-        }
         root.try_lock().map_err(io::Error::from)?;
         Ok(Self {
             root,
