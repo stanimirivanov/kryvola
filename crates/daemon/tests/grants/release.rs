@@ -13,7 +13,9 @@ struct Case {
 
 impl Case {
     fn new() -> Self {
-        let mut race = Race::new();
+        Self::for_race(Race::new())
+    }
+    fn for_race(mut race: Race) -> Self {
         let target = race.choose(0).unwrap();
         let raw: Vec<u8> = race
             .db
@@ -371,3 +373,6 @@ fn local_release_requires_the_selected_unit_and_independent_approval() {
     );
     assert_eq!(c.count(), 1);
 }
+
+#[path = "recovery_start.rs"]
+mod recovery_start;

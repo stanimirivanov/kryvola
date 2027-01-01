@@ -14,7 +14,26 @@ struct Race {
 
 impl Race {
     fn new() -> Self {
-        let (root, db, store, lease, _) = fixture();
+        let (root, mut db, store, lease, _) = fixture();
+        let data = Self::register(&mut db);
+        Self::complete(root, db, store, lease, &["1-1", "1-2"], data)
+    }
+    fn register(db: &mut Database) -> (Value, Value) {
+        let owner = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let mut output: Value = serde_json::from_slice(&manifest("engine-1")).unwrap();
+        output["shape"] = json!(["2"]);
+        output["parameters"]["parameter_set_digest"] = json!(kryvola_plan::PARAMETERS);
+        let claim = registration(db, &owner, &output);
+        (output, claim)
+    }
+    fn complete(
+        root: tempfile::TempDir,
+        db: Database,
+        store: Store,
+        lease: Lease,
+        names: &[&str],
+        (output, mut claim): (Value, Value),
+    ) -> Self {
         let mut race = Self {
             root,
             db,
@@ -35,10 +54,6 @@ impl Race {
         race.record("ensure:1", "ENSURED");
         let owner = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
         let engine = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
-        let mut output: Value = serde_json::from_slice(&manifest("engine-1")).unwrap();
-        output["shape"] = json!(["2"]);
-        output["parameters"]["parameter_set_digest"] = json!(kryvola_plan::PARAMETERS);
-        let mut claim = registration(&mut race.db, &owner, &output);
         let policy = ReceiptPolicy {
             engine: trust(&engine, "engine-1"),
             release_key: &[9; 32],
@@ -51,7 +66,7 @@ impl Race {
                 engine_digest: &"3".repeat(64),
             },
         };
-        for name in ["1-1", "1-2"] {
+        for &name in names {
             let (peer, mut remote) = Peer::fixture(Role::Worker);
             let exec = Execution::bind(&mut race.db, operation(), &lease, name, &peer).unwrap();
             race.record("launch:1", "LAUNCHED");

@@ -36,6 +36,11 @@ fn hash() -> blake3::Hash {
         .finalize()
 }
 fn fixture() -> (tempfile::TempDir, Database, Store, Lease, [u8; 32]) {
+    let (root, mut db, store, id) = pending_fixture();
+    let lease = operation().claim(&mut db, "primary", clock).unwrap();
+    (root, db, store, lease, id)
+}
+fn pending_fixture() -> (tempfile::TempDir, Database, Store, [u8; 32]) {
     let (root, mut db) = admitted();
     db.write(inputs::initialize).unwrap();
     db.write(initialize).unwrap();
@@ -70,12 +75,10 @@ fn fixture() -> (tempfile::TempDir, Database, Store, Lease, [u8; 32]) {
         )?;
         Ok(())
     }).unwrap();
-    let lease = operation().claim(&mut db, "primary", clock).unwrap();
     (
         root,
         db,
         store,
-        lease,
         *blake3::Hash::from_hex(id).unwrap().as_bytes(),
     )
 }
