@@ -306,7 +306,65 @@ fn local_release_requires_the_selected_unit_and_independent_approval() {
     assert_eq!(value["release"]["output_manifest_digest"], c.target.digest);
     assert_eq!(value["receipt"]["execution_id"], c.target.execution);
     assert_eq!(value, deliver(db, owner, signer, &wire).unwrap());
+    let request = json!({"schema_version":"1","tenant_scope":"tenant-1","recipient":"owner-1",
+        "disclosure_id":value["disclosure_id"],"output_manifest_digest":c.target.digest});
+    let read = |db: &mut Database, role, code, mode| {
+        use std::io::Read;
+        let (peer, mut client) = Peer::fixture(role);
+        let wire = bytes(&request);
+        client.write_all(&[code, 1]).unwrap();
+        client
+            .write_all(&(wire.len() as u32).to_le_bytes())
+            .unwrap();
+        client.write_all(&wire).unwrap();
+        std::thread::scope(|s| {
+            let task = s.spawn(|| runtime.serve(db, peer, "tenant-1", &c.race.store, None));
+            let mut token = [0; 64];
+            let mut response = Vec::new();
+            if client.read_exact(&mut token).is_ok() {
+                assert!(token.iter().all(u8::is_ascii_hexdigit));
+                if mode == "wrong-token" {
+                    token[0] = b'Z';
+                }
+                client.write_all(&token).unwrap();
+                let mut echo = wire;
+                if mode == "changed-scope" {
+                    echo[0] = b' ';
+                }
+                client.write_all(&echo).unwrap();
+                if mode == "surplus" {
+                    client.write_all(&[0]).unwrap();
+                }
+                client.shutdown(Shutdown::Write).unwrap();
+                client.read_to_end(&mut response).unwrap();
+            }
+            (task.join().unwrap().is_ok(), response)
+        })
+    };
+    let (ok, manifest) = read(db, owner, 10, "valid");
+    assert!(ok);
+    assert_eq!(manifest_id(&manifest), c.target.digest);
+    let (ok, raw) = read(db, owner, 9, "valid");
+    assert!(ok);
+    assert_eq!(
+        raw,
+        [
+            &(manifest.len() as u32).to_le_bytes()[..],
+            &manifest,
+            b"data"
+        ]
+        .concat()
+    );
+    for code in [9, 10] {
+        assert_eq!(read(db, Role::Worker, code, "valid"), (false, vec![]));
+        for mode in ["wrong-token", "changed-scope", "surplus"] {
+            assert_eq!(read(db, owner, code, mode), (false, vec![]));
+        }
+    }
     ReleasePolicy::revoke(db, value["release"]["approval_digest"].as_str().unwrap()).unwrap();
+    for code in [9, 10] {
+        assert_eq!(read(db, owner, code, "valid"), (false, vec![]));
+    }
     assert_eq!(
         deliver(db, owner, signer, &wire).unwrap()["code"],
         "FORBIDDEN"

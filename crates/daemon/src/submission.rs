@@ -348,3 +348,6 @@ impl Runtime<'_> {
         req.stream.write_all(&raw)
     }
 }
+
+#[path = "result.rs"]
+mod result;
