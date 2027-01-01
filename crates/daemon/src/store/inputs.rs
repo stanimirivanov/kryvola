@@ -1,7 +1,7 @@
 //! Pre-admission publication. Only trusted daemon code constructs Principal.
 //! An upload does not imply authorization to start or disclose a computation.
 use super::{Staged, Store};
-pub use crate::admission::Principal;
+pub use crate::admission::{ComputePolicy, Principal};
 use crate::db::Database;
 use rusqlite::{Error, Result, Transaction, params};
 use serde_json::Value;

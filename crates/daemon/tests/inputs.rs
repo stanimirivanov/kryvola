@@ -54,9 +54,15 @@ fn fixture() -> (tempfile::TempDir, Database, Store, Value, Value) {
     let corpus: Value =
         serde_json::from_str(include_str!("../../../spec/fixtures/canonical/corpus.json")).unwrap();
     let context = &corpus["objects"][3];
-    let value = &context["value"];
-    let reference = json!({"schema_version":"1","tenant_scope":OWNER.tenant,"key_context_id":value["key_context_id"],"key_epoch":value["key_epoch"],"key_context_digest":context["digest"],"immutable_version":"v1"});
-    let registration = json!({"schema_version":"1","key_context_ref":reference,"key_context_base64url":B64.encode(serde_json::to_vec(value).unwrap())});
+    let mut value = context["value"].clone();
+    value["parameters"]["parameter_set_digest"] = json!(kryvola_plan::PARAMETERS);
+    value["evaluation_key_blob_digest"] = json!(hash(b"kryvola/blob/v1\0", b"data"));
+    let digest = hash(
+        b"kryvola/key-context/v1\0",
+        &serde_json::to_vec(&value).unwrap(),
+    );
+    let reference = json!({"schema_version":"1","tenant_scope":OWNER.tenant,"key_context_id":value["key_context_id"],"key_epoch":value["key_epoch"],"key_context_digest":json!(digest),"immutable_version":"v1"});
+    let registration = json!({"schema_version":"1","key_context_ref":reference,"key_context_base64url":B64.encode(serde_json::to_vec(&value).unwrap())});
     OWNER
         .register(&mut db, &serde_json::to_vec(&registration).unwrap())
         .unwrap();
@@ -66,7 +72,7 @@ fn fixture() -> (tempfile::TempDir, Database, Store, Value, Value) {
     .unwrap();
     let mut m = fixture["objects"][0]["value"].clone();
     m["tenant_scope"] = json!(OWNER.tenant);
-    m["key_context_digest"] = context["digest"].clone();
+    m["key_context_digest"] = json!(digest).clone();
     m["parameters"] = value["parameters"].clone();
     m["native_codec_version"] = value["native_codec_version"].clone();
     m["full_blob_digest"] = json!(hash(b"kryvola/blob/v1\0", b"data"));
@@ -81,11 +87,23 @@ fn rejects_cross_context_or_wrong_owner_before_link() {
         identity: "foreign",
         ..OWNER
     };
+    let mut wrong_key = m.clone();
+    wrong_key["artifact_kind"] = json!("EVALUATION_KEY");
+    wrong_key["full_blob_digest"] = json!("0".repeat(64));
+    assert!(
+        OWNER
+            .upload(&mut db, stage(&store), &reference, &canonical(&wrong_key))
+            .is_err()
+    );
+    let pending = db
+        .write(|tx| tx.query_row("SELECT count(*) FROM inputs", [], |r| r.get::<_, i64>(0)))
+        .unwrap();
+    assert_eq!(pending, 0);
     for (actor, field, change) in [
         (&foreign, "/producer_identity", "foreign"),
         (&OWNER, "/native_codec_version", "wrong"),
         (&OWNER, "/parameters/message_modulus", "8"),
-        (&OWNER, "/artifact_kind", "EVALUATION_KEY"),
+        (&OWNER, "/producer_identity", "foreign"),
         (&OWNER, "/tenant_scope", "foreign"),
         (
             &OWNER,
@@ -171,4 +189,159 @@ fn bounded_restart_scan_advances_past_invalid_files() {
     assert_eq!((next.restored, next.unresolved), (1, 0));
     let repeat = reconcile(&mut db, &store, 0).unwrap();
     assert_eq!((repeat.restored, repeat.unresolved), (0, 1));
+}
+
+fn canonical(v: &Value) -> Vec<u8> {
+    serde_json::to_vec(v).unwrap()
+}
+#[test]
+fn signed_admission_requires_both_files_and_commits_pins_with_work() {
+    use kryvola_daemon::store::inputs::ComputePolicy;
+    use ring::signature::{Ed25519KeyPair, KeyPair};
+    let (dir, mut db, store, reference, mut m) = fixture();
+    m["shape"] = json!(["2"]);
+    let input = OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    m["artifact_kind"] = json!("EVALUATION_KEY");
+    let eval = OWNER
+        .upload(&mut db, stage(&store), &reference, &canonical(&m))
+        .unwrap();
+    let consent: Value = serde_json::from_str(include_str!(
+        "../../../spec/generated/fixtures/fhe-q1-consent.json"
+    ))
+    .unwrap();
+    let mut plan: Value = serde_json::from_str(include_str!("../../plan/tests/plan.json")).unwrap();
+    plan["tenant_scope"] = json!(OWNER.tenant);
+    plan["key_context_digest"] = reference["key_context_digest"].clone();
+    plan["input_manifest_digests"] = json!([input]);
+    plan["consent_digest"] = json!(hash(b"kryvola/blob/v1\0", &canonical(&consent)));
+    let digest = hash(b"kryvola/plan/v2\0", &canonical(&plan));
+    let corpus: Value = serde_json::from_str(include_str!(
+        "../../../spec/fixtures/canonical/approval-receipt-v3.json"
+    ))
+    .unwrap();
+    let mut approval = corpus["objects"][0]["value"].clone();
+    for field in [
+        "tenant_scope",
+        "key_context_digest",
+        "consent_digest",
+        "model_digest",
+        "program_digest",
+        "evidence_policy_digest",
+    ] {
+        approval[field] = plan[field].clone();
+    }
+    approval["plan_digest"] = json!(digest);
+    approval["subject_digest"] = json!(digest);
+    approval["subject_kind"] = json!("plan");
+    approval["purpose"] = json!("COMPUTE");
+    let controls: Value = serde_json::from_str(include_str!(
+        "../../../spec/generated/fixtures/control.json"
+    ))
+    .unwrap();
+    let mut op = controls["Operation"].clone();
+    for field in ["workflow_epoch", "policy_digest", "tenant_scope"] {
+        op[field] = approval[field].clone();
+    }
+    op["plan_ref"]["tenant_scope"] = json!(OWNER.tenant);
+    op["disclosure_identity"]["tenant_scope"] = json!(OWNER.tenant);
+    op["plan_ref"]["plan_digest"] = json!(digest);
+    op["key_context_ref"] = reference;
+    let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+    let mut header = corpus["objects"][0]["envelope"].clone();
+    header.as_object_mut().unwrap().remove("signature");
+    let id = hash(b"kryvola/approval/v3\0", &canonical(&approval));
+    header["payload_digest"] = json!(id);
+    let mut message = b"kryvola/signature/approval/v3\0".to_vec();
+    for data in [canonical(&header), canonical(&approval)] {
+        message.extend((data.len() as u64).to_le_bytes());
+        message.extend(data);
+    }
+    header["signature"] = json!(B64.encode(key.sign(&message).as_ref()));
+    let registration = json!({"schema_version":"1","plan_ref":op["plan_ref"],"approval_digest":id,"plan_base64url":B64.encode(canonical(&plan)),"approval_base64url":B64.encode(canonical(&approval)),"consent_base64url":B64.encode(canonical(&consent)),"signature_base64url":B64.encode(canonical(&header))});
+    let request = json!({"schema_version":"1","operation":op,"approval_digest":id,"evaluation_key_manifest_digest":eval,"input_manifest_digests":[input]});
+    let policy = ComputePolicy {
+        trust: kryvola_protocol::Trust {
+            key: key.public_key().as_ref(),
+            key_id: "rfc8032-test-1",
+            key_epoch: "1",
+            signer: "owner-1",
+        },
+        policy_digest: approval["policy_digest"].as_str().unwrap(),
+        policy_epoch: "2",
+        session_epoch: "1",
+        engine_digest: plan["engine_digest"].as_str().unwrap(),
+    };
+    let submit = |db: &mut Database, body: &Value, reg: &Value| {
+        OWNER.admit_verified(
+            db,
+            &store,
+            &policy,
+            &canonical(body),
+            &canonical(reg),
+            || Some(1),
+        )
+    };
+    let mut changed = request.clone();
+    changed["approval_digest"] = json!("f".repeat(64));
+    assert!(submit(&mut db, &changed, &registration).is_err());
+    let mut altered = registration.clone();
+    altered["plan_base64url"] = json!(B64.encode(b"{}"));
+    assert!(submit(&mut db, &request, &altered).is_err());
+    let mut wrong_signature = registration.clone();
+    header["signature"] = json!(B64.encode([0; 64]));
+    wrong_signature["signature_base64url"] = json!(B64.encode(canonical(&header)));
+    assert!(submit(&mut db, &request, &wrong_signature).is_err());
+    assert!(
+        OWNER
+            .admit_verified(
+                &mut db,
+                &store,
+                &policy,
+                &canonical(&request),
+                &canonical(&registration),
+                || Some(u64::MAX)
+            )
+            .is_err()
+    );
+    let path = dir.path().join(&input);
+    let hidden = dir.path().join("hidden");
+    fs::rename(&path, &hidden).unwrap();
+    assert!(submit(&mut db, &request, &registration).is_err());
+    fs::rename(&hidden, &path).unwrap();
+    let counts = |db: &mut Database| {
+        db.write(|tx| {
+            tx.query_row(
+                "SELECT (SELECT count(*) FROM operations),
+                (SELECT count(*) FROM pending),(SELECT count(*) FROM pins)",
+                [],
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, i64>(2)?,
+                    ))
+                },
+            )
+        })
+        .unwrap()
+    };
+    db.write(|tx| {
+        tx.execute_batch(
+            "CREATE TRIGGER fail BEFORE INSERT ON pins BEGIN SELECT RAISE(ABORT,'test'); END",
+        )
+    })
+    .unwrap();
+    assert!(submit(&mut db, &request, &registration).is_err());
+    assert_eq!(counts(&mut db), (0, 0, 0));
+    db.write(|tx| tx.execute_batch("DROP TRIGGER fail"))
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            submit(&mut db, &request, &registration).unwrap(),
+            "operation-1"
+        );
+        assert_eq!(counts(&mut db), (1, 1, 2));
+    }
 }

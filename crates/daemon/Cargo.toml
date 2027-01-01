@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+base64 = "=0.22.1"
+kryvola-plan = { path = "../plan" }
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
 kryvola-protocol = { path = "../protocol" }
 serde_json = "=1.0.154"
@@ -17,5 +19,5 @@ blake3 = "=1.8.7"
 rustix = { version = "=1.1.5", features = ["net","process","fs"] }
 
 [dev-dependencies]
-base64 = "=0.22.1"
+ring = "=0.17.14"
 tempfile = "=3.27.0"
