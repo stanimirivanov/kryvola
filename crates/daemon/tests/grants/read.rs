@@ -18,6 +18,9 @@ impl Reader {
     fn new() -> Self {
         let mut case = Case::new();
         let decision = case.commit().unwrap();
+        Self::from_decision(case, &decision)
+    }
+    fn from_decision(case: Case, decision: &Decision) -> Self {
         let request = json!({"schema_version":"1","tenant_scope":"tenant-1","recipient":"owner-1",
             "disclosure_id":decision.id,"output_manifest_digest":case.target.digest});
         Self {
@@ -220,3 +223,6 @@ fn revoked_before_manifest_prevents_first_response() {
     ReleasePolicy::revoke(&mut second, &id).unwrap();
     assert!(fetch.manifest().is_err());
 }
+
+#[path = "disclosure_cases.rs"]
+mod disclosure_cases;
