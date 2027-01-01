@@ -21,3 +21,6 @@ rustix = { version = "=1.1.5", features = ["net","process"] }
 kryvola-daemon = { path = "../daemon" }
 ring = "=0.17.14"
 tempfile = "=3.27.0"
+
+[features]
+status-probe = []

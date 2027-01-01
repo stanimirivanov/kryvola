@@ -3,8 +3,14 @@ name: Worker containment
 on:
   pull_request:
     paths:
-      - 'crates/worker/**'
-      - 'crates/owner/tests/worker.rs'
+      - 'crates/**'
+      - 'rust-toolchain.toml'
+      - 'spec/generated/**'
+      - 'spec/bindings/**'
+      - 'spec/fixtures/**'
+      - 'fabric/crates/owner-agent/**'
+      - 'engines/crates/owner-crypto/**'
+      - 'ml/fixtures/fhe-q1/**'
       - 'engines/crates/cpu-evaluator/**'
       - 'deploy/local/**'
       - '.github/workflows/worker.yml'
@@ -12,8 +18,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'crates/worker/**'
-      - 'crates/owner/tests/worker.rs'
+      - 'crates/**'
+      - 'rust-toolchain.toml'
+      - 'spec/generated/**'
+      - 'spec/bindings/**'
+      - 'spec/fixtures/**'
+      - 'fabric/crates/owner-agent/**'
+      - 'engines/crates/owner-crypto/**'
+      - 'ml/fixtures/fhe-q1/**'
       - 'engines/crates/cpu-evaluator/**'
       - 'deploy/local/**'
       - '.github/workflows/worker.yml'
@@ -22,31 +34,63 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   worker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Build isolated static worker
+      - name: Prepare locked tools and record queue time
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          RUSTFLAGS='-C target-feature=+crt-static' cargo build --locked --profile owner --target x86_64-unknown-linux-gnu -p kryvola-worker
+          start=$(date +%s)
+          for attempt in 1 2 3; do
+            times=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              --jq '.jobs[] | select(.name=="worker") | [.created_at,.started_at] | @tsv') && test -n "$times" && break
+            sleep 2
+          done
+          read -r created started <<< "$times"
+          test -n "$started"
+          echo "queue_seconds=$(( $(date -d "$started" +%s) - $(date -d "$created" +%s) ))" >> "$GITHUB_STEP_SUMMARY"
+          unset GH_TOKEN
+          cargo fetch --locked
+          cargo build --frozen -p xtask
+          echo "setup_seconds=$(( $(date +%s) - start ))" >> "$GITHUB_STEP_SUMMARY"
+          echo "PROBE_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Install isolated projection and frozen static worker
+        run: |
+          base=$(mktemp -d /var/tmp/kryvola.XXXXXXXX)
+          chmod 755 "$base"
+          candidate="$base/install"
+          pin=$(target/debug/xtask package-probe "$candidate" "$(id -u)")
+          target/debug/xtask verify-probe "$candidate" "$pin"
+          if target/debug/xtask verify-installed "$candidate" "$pin"; then exit 1; fi
+          echo "PROBE_ROOT=$candidate" >> "$GITHUB_ENV"
+          echo "PROBE_PIN=$pin" >> "$GITHUB_ENV"
+          echo "PROBE_VERIFIER=$PWD/target/debug/xtask" >> "$GITHUB_ENV"
+          echo "revision=$GITHUB_SHA probe_sha256=$pin" >> "$GITHUB_STEP_SUMMARY"
+      - name: Require observed additive status and owner self-test
+        run: |
+          "$PROBE_ROOT/owner/kryvola-owner" self-test
+          timeout 600 cargo test --frozen --profile owner -p kryvola-daemon --test installed -- --ignored --nocapture
           cargo test --locked --profile owner -p kryvola-worker
           cargo test --locked --profile owner -p kryvola-owner --test worker --no-run
       - name: Stage a disposable root and runtime-only service
         run: |
           root=/var/lib/kryvola-workers/image
           sudo install -d -m 0755 "$root"
-          sudo install -m 0555 target/x86_64-unknown-linux-gnu/owner/kryvola-worker "$root/worker"
+          sudo install -m 0555 "$PROBE_ROOT/worker/worker" "$root/worker"
           status=0
           "$root/worker" || status=$?
           test "$status" = 20
-          id -u | sudo tee "$root/daemon.uid" >/dev/null
+          sudo install -m 0444 "$PROBE_ROOT/worker/daemon.uid" "$root/daemon.uid"
           sudo install -d -m 0700 -o "$(id -u)" /run/kryvola-ipc
-          sudo install -m 0644 deploy/local/kryvola-worker@.service /run/systemd/system/
+          sudo install -m 0644 "$PROBE_ROOT/units/kryvola-worker@.service" /run/systemd/system/
           sudo systemctl daemon-reload
       - name: Require observed kernel limits and isolated IPC
         run: timeout 60 cargo test --locked --profile owner -p kryvola-worker --test service isolated_service -- --ignored --nocapture
@@ -54,6 +98,9 @@ jobs:
         run: |
           unlink /run/kryvola-ipc/qualify
           timeout 1100 cargo test --locked --profile owner -p kryvola-owner --test worker -- --ignored --nocapture
+      - name: Record installed run time
+        if: always() && env.PROBE_START != ''
+        run: echo "run_seconds=$(( $(date +%s) - PROBE_START ))" >> "$GITHUB_STEP_SUMMARY"
       - if: failure()
         run: |
           sudo find /var/lib/kryvola-workers/image -xdev -maxdepth 4 -printf "%m %y %p\n"

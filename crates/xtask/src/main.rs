@@ -99,10 +99,16 @@ fn main() -> ExitCode {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
         match action.as_str() {
-            "package" => package::build(root.as_ref(), value),
+            "package" => package::build(package::Kind::Local, root.as_ref(), value),
+            "package-probe" => package::build(package::Kind::Probe, root.as_ref(), value),
+            "verify-probe" => package::verify_as(root.as_ref(), value, package::Kind::Probe),
             "verify-installed" => package::verify(root.as_ref(), value),
             _ => Err(std::io::Error::other("unknown command")),
         }
+    } else if let [action, rev] = args.as_slice()
+        && action == "observe-probe"
+    {
+        package::observation(rev)
     } else if args == ["foundation"] {
         foundation::verify()
     } else if args == ["contracts"] || args == ["contracts", "--write"] {

@@ -59,6 +59,8 @@ fn run() -> Result<String, RuntimeCode> {
                 Ok("OPENED".into())
             }
         }
+        #[cfg(feature = "status-probe")]
+        ("status-probe", []) => client.status_probe(&handle),
         ("status", []) => Ok(client.status(&handle)?.label().to_owned()),
         ("cancel", []) => Ok(format!("CANCELLED {}", client.cancel(&handle)?)),
         ("wait", [] | [_]) => {
