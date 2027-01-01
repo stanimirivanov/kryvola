@@ -1088,7 +1088,11 @@ dependencies = [
 name = "kryvola-worker"
 version = "0.1.0"
 dependencies = [
+ "blake3",
+ "kryvola-protocol",
+ "ring",
  "rustix",
+ "serde_json",
 ]
 
 [[package]]

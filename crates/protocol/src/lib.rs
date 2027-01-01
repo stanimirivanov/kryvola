@@ -2,7 +2,8 @@
 mod release;
 pub mod runtime;
 pub use release::{
-    Release, Trust, release_preimage, verify_receipt, verify_release, verify_release_approval,
+    Release, Trust, release_preimage, sign_receipt, verify_receipt, verify_release,
+    verify_release_approval,
 };
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};

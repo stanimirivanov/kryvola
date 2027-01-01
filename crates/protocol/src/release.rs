@@ -167,3 +167,49 @@ pub fn verify_release_approval(wire: &[u8], trust: &Trust<'_>) -> Result<Represe
         Signer::Pinned(trust),
     )
 }
+
+/// Sign only canonical v3 execution receipts and return the validated persist request.
+/// The registry still checks authorization, fence and actual stored output.
+pub fn sign_receipt(
+    receipt: &Value,
+    upload: &str,
+    key: &ring::signature::Ed25519KeyPair,
+    trust: &Trust<'_>,
+) -> Result<Vec<u8>, Error> {
+    use crate::{B64, string};
+    use base64::Engine;
+    use ring::signature::KeyPair;
+
+    if !RECEIPT.is_valid(receipt)
+        || number(&receipt["completed_unix_ms"])? < number(&receipt["started_unix_ms"])?
+        || key.public_key().as_ref() != trust.key
+        || receipt["signer"] != trust.signer
+    {
+        return Err(Error::Scope);
+    }
+    let payload = canonical(receipt)?;
+    let mut header = json!({
+        "schema_version":"3","algorithm":"Ed25519","payload_kind":"receipt",
+        "payload_digest":commitment("receipt",&payload),"signer":trust.signer,
+        "key_id":trust.key_id,"key_epoch":trust.key_epoch
+    });
+    let signature = key.sign(&preimage("receipt", &header, &payload)?);
+    header["signature"] = json!(B64.encode(signature.as_ref()));
+    let mut attempt = json!({"schema_version":"1"});
+    for field in [
+        "tenant_scope",
+        "operation_id",
+        "workflow_epoch",
+        "attempt_epoch",
+        "fence",
+    ] {
+        attempt[field] = receipt[field].clone();
+    }
+    let wire = canonical(&json!({
+        "schema_version":"1","attempt":attempt,"execution_id":receipt["execution_id"],
+        "output_upload_id":upload,"receipt_base64url":B64.encode(payload),
+        "signature_base64url":B64.encode(canonical(&header)?)
+    }))?;
+    verify_receipt(&wire, string(&receipt["tenant_scope"])?, trust)?;
+    Ok(wire)
+}
