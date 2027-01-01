@@ -300,9 +300,20 @@ pub fn open_native(
     authority: impl FnOnce(&Value, &Value, &Value, &Value, &[u8]) -> Result<Vec<u8>>,
     codec: impl FnOnce(&[&[u8]]) -> Result<Zeroizing<Vec<u8>>>,
 ) -> Result<Zeroizing<Vec<u8>>> {
-    open_authorized(
+    open_native_with_pair(store, slot, None, authority, codec)
+}
+
+pub fn open_native_with_pair(
+    store: &Store,
+    slot: &str,
+    fetched: Option<&[u8]>,
+    authority: impl FnOnce(&Value, &Value, &Value, &Value, &[u8]) -> Result<Vec<u8>>,
+    codec: impl FnOnce(&[&[u8]]) -> Result<Zeroizing<Vec<u8>>>,
+) -> Result<Zeroizing<Vec<u8>>> {
+    open_authorized_with_pair(
         store,
         slot,
+        fetched,
         |policy, scope, release, plan| {
             let wire = store.read_bounded(&format!("{slot}.receipt"), CONTROL)?;
             authority(policy, scope, release, plan, &wire)
@@ -334,6 +345,16 @@ fn open_authorized(
     authority: impl FnOnce(&Value, &Value, &Value, &Value) -> Result<Vec<u8>>,
     open_pair: impl FnOnce(&[u8], ([u8; 32], [u8; 32])) -> Result<Zeroizing<Vec<u8>>>,
 ) -> Result<Zeroizing<Vec<u8>>> {
+    open_authorized_with_pair(store, slot, None, authority, open_pair)
+}
+
+fn open_authorized_with_pair(
+    store: &Store,
+    slot: &str,
+    fetched: Option<&[u8]>,
+    authority: impl FnOnce(&Value, &Value, &Value, &Value) -> Result<Vec<u8>>,
+    open_pair: impl FnOnce(&[u8], ([u8; 32], [u8; 32])) -> Result<Zeroizing<Vec<u8>>>,
+) -> Result<Zeroizing<Vec<u8>>> {
     let read = |suffix: &str| store.read_bounded(&format!("{slot}.{suffix}"), CONTROL);
     let owner = Policy::load(store, slot)?;
     let approval = read("approval")?;
@@ -348,15 +369,23 @@ fn open_authorized(
         now,
     )?;
     let manifest = authority(&policy, &manifest_scope(&release)?, &release, &owner.plan)?;
-    let pair = store.read_bounded(&format!("{slot}.ciphertext"), MAX_PAIR)?;
+    let stored;
+    let pair = match fetched {
+        Some(bytes) if (1..=MAX_PAIR).contains(&bytes.len()) => bytes,
+        Some(_) => return Err(REJECTED),
+        None => {
+            stored = store.read_bounded(&format!("{slot}.ciphertext"), MAX_PAIR)?;
+            &stored
+        }
+    };
     let binding = output_binding(
         &release,
         &owner.plan,
         &manifest,
         &read("key-context")?,
-        &pair,
+        pair,
     )?;
-    let plaintext = open_pair(&pair, binding)?;
+    let plaintext = open_pair(pair, binding)?;
     let now = now_unix_ms()?;
     owner.verify(store, &approval, now)?;
     current(&release, now)?;

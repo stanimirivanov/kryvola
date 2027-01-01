@@ -205,7 +205,7 @@ fn manifest(policy: &Value, token: &[u8], request: &[u8]) -> Result<Vec<u8>> {
     read_frame(&socket)
 }
 
-pub fn open(root: &Path, slot: &str) -> Result<()> {
+pub fn open(root: &Path, slot: &str, fetched: bool) -> Result<()> {
     validate_slot(slot)?;
     let mut client = opening::peer(io::stdin())?;
     let mut token = Zeroizing::new([0; 64]);
@@ -216,16 +216,30 @@ pub fn open(root: &Path, slot: &str) -> Result<()> {
     {
         return Err(OPEN_DENIED);
     }
+    let mut digest = [0; 32];
+    let mut pair = Vec::new();
+    if fetched {
+        let mut size = [0; 4];
+        client.read_exact(&mut digest).map_err(|_| OPEN_DENIED)?;
+        client.read_exact(&mut size).map_err(|_| OPEN_DENIED)?;
+        let n = u32::from_le_bytes(size) as usize;
+        if !(1..=2097168).contains(&n) {
+            return Err(OPEN_DENIED);
+        }
+        pair.resize(n, 0);
+        client.read_exact(&mut pair).map_err(|_| OPEN_DENIED)?;
+    }
     let wire = read_frame(&client)?;
     let expected = Envelope::ReadReleasedOutputRequest
         .decode(&wire)
         .map_err(|_| OPEN_DENIED)?;
     let store = Store::open(root)?;
-    let plaintext = opening::open_native(
+    let plaintext = opening::open_native_with_pair(
         &store,
         slot,
+        fetched.then_some(pair.as_slice()),
         |policy, scope, release, plan, bytes| {
-            if &expected != scope {
+            if &expected != scope || (fetched && policy["release_digest"] != hex::encode(digest)) {
                 return Err(OPEN_DENIED);
             }
             receipt(policy, release, plan, bytes)?;

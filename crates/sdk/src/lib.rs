@@ -124,3 +124,6 @@ pub fn digest(domain: &str, data: &[u8]) -> String {
 
 mod lifecycle;
 pub use lifecycle::State;
+
+mod result;
+pub use result::Fetched;
