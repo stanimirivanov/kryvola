@@ -163,7 +163,7 @@ fn time(v: &Value, name: &str) -> Result<u64> {
 }
 
 impl ComputePolicy<'_> {
-    fn verify(&self, body: &Value, wire: &[u8]) -> Result<(Value, Value)> {
+    pub(crate) fn verify(&self, body: &Value, wire: &[u8]) -> Result<(Value, Value)> {
         let op = &body["operation"];
         let signed =
             kryvola_protocol::verify_approval(wire, field(op, "tenant_scope")?, self.trust.key)
