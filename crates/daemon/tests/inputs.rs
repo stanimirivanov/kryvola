@@ -248,6 +248,7 @@ fn signed_admission_requires_both_files_and_commits_pins_with_work() {
     op["disclosure_identity"]["tenant_scope"] = json!(OWNER.tenant);
     op["plan_ref"]["plan_digest"] = json!(digest);
     op["key_context_ref"] = reference;
+    op["deadline_unix_ms"] = json!("4102444800000");
     let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
     let mut header = corpus["objects"][0]["envelope"].clone();
     header.as_object_mut().unwrap().remove("signature");
@@ -337,6 +338,42 @@ fn signed_admission_requires_both_files_and_commits_pins_with_work() {
     assert_eq!(counts(&mut db), (0, 0, 0));
     db.write(|tx| tx.execute_batch("DROP TRIGGER fail"))
         .unwrap();
+    let deliver = |db: &mut Database, approval: &Value, lost: bool| {
+        let (reader, mut writer) = UnixStream::pair().unwrap();
+        for v in [&request, approval] {
+            let frame = canonical(v);
+            writer
+                .write_all(&(frame.len() as u32).to_le_bytes())
+                .unwrap();
+            writer.write_all(&frame).unwrap();
+        }
+        writer.shutdown(std::net::Shutdown::Write).unwrap();
+        if lost {
+            drop(writer);
+            assert!(
+                OWNER
+                    .receive_submission(db, &store, &policy, 6, reader)
+                    .is_err()
+            );
+            return Value::Null;
+        }
+        OWNER
+            .receive_submission(db, &store, &policy, 6, reader)
+            .unwrap();
+        serde_json::from_reader(writer).unwrap()
+    };
+    assert_eq!(
+        deliver(&mut db, &wrong_signature, false)["code"],
+        "INVALID_REQUEST"
+    );
+    assert_eq!(counts(&mut db), (0, 0, 0));
+    deliver(&mut db, &registration, true);
+    assert_eq!(counts(&mut db), (1, 1, 2));
+    assert_eq!(
+        deliver(&mut db, &registration, false)["operation_id"],
+        "operation-1"
+    );
+    assert_eq!(counts(&mut db), (1, 1, 2));
     for _ in 0..2 {
         assert_eq!(
             submit(&mut db, &request, &registration).unwrap(),
@@ -456,4 +493,72 @@ fn sweep_refuses_another_store_with_identical_bytes() {
     assert!(batch.apply(&mut db, &wrong, Mode::Authorized).is_err());
     assert!(other.path().join(&id).exists());
     assert_eq!(batch.apply(&mut db, &store, Mode::Authorized).unwrap(), 1);
+}
+
+#[test]
+fn streamed_finalization_never_accepts_incomplete_or_extra_bytes() {
+    let (_root, mut db, store, reference, mut m) = fixture();
+    m["ordered_chunk_entries"] = json!([]);
+    for (i, pair) in b"data".chunks(2).enumerate() {
+        let digest = blake3::Hasher::new()
+            .update(b"kryvola/chunk/v1\0")
+            .update(&(i as u64).to_le_bytes())
+            .update(&2u64.to_le_bytes())
+            .update(pair)
+            .finalize();
+        m["ordered_chunk_entries"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+            "index":i.to_string(),"byte_length":"2","byte_offset":(i*2).to_string(),
+            "chunk_digest":digest.to_hex().as_str()}));
+    }
+    let policy = kryvola_daemon::store::inputs::ComputePolicy {
+        trust: kryvola_protocol::Trust {
+            key: &[8; 32],
+            signer: "owner-1",
+            key_id: "key-1",
+            key_epoch: "1",
+        },
+        policy_digest: "",
+        policy_epoch: "1",
+        session_epoch: "0",
+        engine_digest: "",
+    };
+    for (body, ok) in [
+        (b"dat".as_slice(), false),
+        (b"data!".as_slice(), false),
+        (b"data".as_slice(), true),
+    ] {
+        let (reader, mut writer) = UnixStream::pair().unwrap();
+        for v in [&reference, &m] {
+            let frame = canonical(v);
+            writer
+                .write_all(&(frame.len() as u32).to_le_bytes())
+                .unwrap();
+            writer.write_all(&frame).unwrap();
+        }
+        writer.write_all(body).unwrap();
+        writer.shutdown(std::net::Shutdown::Write).unwrap();
+        OWNER
+            .receive_submission(&mut db, &store, &policy, 5, reader)
+            .unwrap();
+        let reply: Value = serde_json::from_reader(writer).unwrap();
+        if ok {
+            assert_eq!(
+                reply["manifest_digest"],
+                hash(b"kryvola/manifest/v2\0", &canonical(&m))
+            );
+        } else {
+            assert!(reply.get("code").is_some());
+        }
+        let n: i64 = db
+            .write(|tx| {
+                tx.query_row("SELECT count(*) FROM inputs WHERE ready=1", [], |r| {
+                    r.get(0)
+                })
+            })
+            .unwrap();
+        assert_eq!(n, i64::from(ok));
+    }
 }
