@@ -1,5 +1,6 @@
 //! Linux staging on a private, service-managed local filesystem. Nothing
 //! acquires a name or becomes readable through the store during upload.
+pub mod inputs;
 mod publication;
 pub use publication::Verified;
 use rustix::{
