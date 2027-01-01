@@ -18,12 +18,12 @@ fn poll(db: &mut Database, s: &mut Scanner) -> usize {
     s.poll(db, Instant::now(), clock).unwrap()
 }
 
-fn rows(db: &mut Database, table: &str) -> i64 {
+pub(super) fn rows(db: &mut Database, table: &str) -> i64 {
     db.write(|tx| tx.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)))
         .unwrap()
 }
 
-fn prepare(db: &mut Database) -> Lease {
+pub(super) fn prepare(db: &mut Database) -> Lease {
     operation().advance(db, None, clock).unwrap();
     let lease = operation().claim(db, "lease-1", clock).unwrap();
     operation().advance(db, None, clock).unwrap();
@@ -50,9 +50,9 @@ fn interrupt(root: &Path, case: &str) {
     panic!("fault never arrived")
 }
 
-fn kill_at(root: &Path, case: &str) -> String {
+pub(super) fn kill_at(root: &Path, case: &str, test: &str) -> (String, i32) {
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args(["recovery_start::campaign", "--ignored", "--nocapture"])
+        .args([test, "--ignored", "--nocapture"])
         .env("RECOVERY_FIXTURE", root)
         .env("RECOVERY_CASE", case)
         .spawn()
@@ -64,8 +64,9 @@ fn kill_at(root: &Path, case: &str) -> String {
     }
     let marker = fs::read_to_string(root.join("ready")).unwrap();
     child.kill().unwrap();
-    assert_eq!(child.wait().unwrap().signal(), Some(9));
-    marker
+    let signal = child.wait().unwrap().signal().unwrap();
+    assert_eq!(signal, 9);
+    (marker, signal)
 }
 
 fn run(name: &str) {
@@ -77,7 +78,7 @@ fn run(name: &str) {
     let mut barrier = String::new();
     if name.starts_with("lost") || name.starts_with("bridge") {
         drop(db);
-        barrier = kill_at(root.path(), name);
+        barrier = kill_at(root.path(), name, "recovery_start::campaign").0;
         db = Database::open(root.path()).unwrap();
         assert_eq!(rows(&mut db, "pending"), i64::from(name == "lost-before"));
         assert_eq!(
