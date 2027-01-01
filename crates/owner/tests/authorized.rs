@@ -29,7 +29,7 @@ fn sign(kind: &str, payload: &Value, seed: u8, signer: &str) -> (Value, Value) {
     let key = Ed25519KeyPair::from_seed_unchecked(&[seed; 32]).unwrap();
     let data = bytes(payload);
     let mut sig = json!({"schema_version":"3","algorithm":"Ed25519","payload_kind":kind,
-        "payload_digest":digest(&format!("kryvola/{kind}/v3\0"),&data),"key_epoch":"1","key_id":kind,"signer":signer});
+        "payload_digest":digest(&format!("kryvola/{kind}/v3\0"),&data),"key_epoch":"1","key_id":if kind=="release-authorization"{"release-1"}else{kind},"signer":signer});
     let mut pre = format!("kryvola/signature/{kind}/v3\0").into_bytes();
     for b in [bytes(&sig), data] {
         pre.extend((b.len() as u64).to_le_bytes());
@@ -38,11 +38,11 @@ fn sign(kind: &str, payload: &Value, seed: u8, signer: &str) -> (Value, Value) {
     sig["signature"] = json!(B64.encode(key.sign(&pre)));
     (
         sig,
-        json!({"public_key_hex":hex::encode(key.public_key()),"key_id":kind,"signer":signer,"key_epoch":"1"}),
+        json!({"public_key_hex":hex::encode(key.public_key()),"key_id":if kind=="release-authorization"{"release-1"}else{kind},"signer":signer,"key_epoch":"1"}),
     )
 }
 
-fn exercise(live: bool) {
+fn exercise(live: bool, sdk: bool) {
     let root = tempfile::tempdir().unwrap();
     fs::set_permissions(root.path(), fs::Permissions::from_mode(0o700)).unwrap();
     let write = |suffix: &str, data: &[u8]| {
@@ -158,7 +158,7 @@ fn exercise(live: bool) {
     release["receipt_digest"] = sig["payload_digest"].clone();
     release["approval_digest"] = json!(digest("kryvola/approval/v3\0", &bytes(&a)));
     release["output_manifest_digest"] = json!(output);
-    let (signature, mut policy) = sign("release-authorization", &release, 8, "coordinator");
+    let (signature, mut policy) = sign("release-authorization", &release, 8, "release-1");
     policy["release_digest"] = signature["payload_digest"].clone();
     policy["engine"] = engine;
     policy["authority_uid"] = json!(rustix::process::geteuid().as_raw());
@@ -189,6 +189,125 @@ fn exercise(live: bool) {
     write("ciphertext", &pair);
     let scope = json!({"schema_version":"1","tenant_scope":a["tenant_scope"],"recipient":a["recipient"],"output_manifest_digest":output,
         "disclosure_id":digest("kryvola/disclosure-identity/v3\0",&bytes(&identity))});
+    if sdk {
+        let packet = bytes(&json!({"release":release,"signature":signature}));
+        fs::remove_file(root.path().join("test.ciphertext")).unwrap();
+        let listener =
+            std::os::unix::net::UnixListener::bind(root.path().join("control.sock")).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        for (command, codes) in [
+            ("release", vec![8]),
+            ("fetch", vec![9]),
+            ("open", vec![9, 10]),
+        ] {
+            let mut cmd = Command::new(std::env::var_os("KRYVOLA_SDK_TEST").unwrap());
+            cmd.arg(command)
+                .arg(root.path().join("control.sock"))
+                .arg(rustix::process::geteuid().as_raw().to_string());
+            for k in ["tenant_scope", "operation_id", "workflow_epoch"] {
+                cmd.arg(release[k].as_str().unwrap());
+            }
+            cmd.arg(policy["public_key_hex"].as_str().unwrap());
+            let output = root.path().join("result");
+            if command == "open" {
+                cmd.arg(env!("CARGO_BIN_EXE_kryvola-owner"))
+                    .arg(root.path())
+                    .arg("test")
+                    .arg(&output);
+            }
+            if command == "release" {
+                cmd.arg(root.path().join("decision"));
+            }
+            if command == "fetch" {
+                cmd.arg(root.path().join("fetched"));
+            }
+            let mut child = cmd
+                .stdin(Stdio::piped())
+                .stderr(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(if command == "release" {
+                    &approved
+                } else {
+                    &packet
+                })
+                .unwrap();
+            for code in codes {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+                let mut socket = loop {
+                    if let Ok((s, _)) = listener.accept() {
+                        break s;
+                    }
+                    assert!(child.try_wait().unwrap().is_none());
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                };
+                if code == 8 {
+                    let mut msg = Vec::new();
+                    socket.read_to_end(&mut msg).unwrap();
+                    assert_eq!(
+                        msg,
+                        [
+                            &[8, 1][..],
+                            &(approved.len() as u32).to_le_bytes(),
+                            &approved
+                        ]
+                        .concat()
+                    );
+                    socket.write_all(&packet).unwrap();
+                    continue;
+                }
+                let expected = bytes(&scope);
+                let mut header = vec![0; 6 + expected.len()];
+                socket.read_exact(&mut header).unwrap();
+                assert_eq!(
+                    header,
+                    [
+                        &[code, 1][..],
+                        &(expected.len() as u32).to_le_bytes(),
+                        &expected
+                    ]
+                    .concat()
+                );
+                socket.write_all(&[b'a'; 64]).unwrap();
+                let mut echoed = Vec::new();
+                socket.read_to_end(&mut echoed).unwrap();
+                assert_eq!(echoed, [&[b'a'; 64][..], &expected].concat());
+                let m = bytes(&manifest);
+                if code == 9 {
+                    socket.write_all(&(m.len() as u32).to_le_bytes()).unwrap();
+                }
+                socket.write_all(&m).unwrap();
+                if code == 9 {
+                    socket.write_all(&pair).unwrap();
+                }
+            }
+            let out = child.wait_with_output().unwrap();
+            assert!(out.status.success());
+            assert!(out.stderr.is_empty());
+            if command == "release" {
+                assert_eq!(out.stdout, b"RELEASED\n");
+                assert_eq!(fs::read(root.path().join("decision")).unwrap(), packet);
+            } else if command == "open" {
+                assert_eq!(out.stdout, b"OPENED\n");
+                assert_eq!(fs::read(&output).unwrap(), [7, 9]);
+                assert_eq!(
+                    fs::metadata(&output).unwrap().permissions().mode() & 0o777,
+                    0o600
+                );
+            } else {
+                assert_eq!(out.stdout, b"FETCHED\n");
+                assert!(!output.exists());
+                assert!(fs::read(root.path().join("fetched")).unwrap() == pair);
+            }
+        }
+        return;
+    }
     let open = |request: &Value, contact: bool, success: bool| {
         let (mut client, child) = UnixStream::pair().unwrap();
         let (mut server, authority) = UnixStream::pair().unwrap();
@@ -250,11 +369,17 @@ fn exercise(live: bool) {
 
 #[test]
 fn rejects_substitution_before_disclosure() {
-    exercise(false);
+    exercise(false, false);
 }
 
 #[test]
 #[ignore = "disposable Secret Service with fixture wrapping material only"]
 fn opens_original_only() {
-    exercise(true);
+    exercise(true, false);
+}
+
+#[test]
+#[ignore = "disposable Secret Service fixture and KRYVOLA_SDK_TEST binary"]
+fn separate_sdk_process_opens_fetched_pair() {
+    exercise(true, true);
 }

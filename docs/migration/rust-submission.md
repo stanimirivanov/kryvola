@@ -26,3 +26,26 @@ Unavailable. Treat InvalidRequest (including a wrong approval), Forbidden and
 IdempotencyConflict as rejection. PayloadTooLarge and QuotaExceeded require
 addressing the limit first. Other daemon RuntimeCode values pass through.
 A retry requires a still-valid approval. This API has no disk retry cache.
+
+## Resume and open
+
+Every command starts with `kryvola-sdk ACTION SOCKET DAEMON_UID TENANT OPERATION EPOCH`.
+Use the returned handle and trusted service configuration. The optional
+arguments after the epoch depend on the action.
+
+- `status` distinguishes COMPUTE_SELECTED from RELEASED. `wait [MS]` returns
+  WAIT_TIMEOUT on a local timeout. `cancel` returns the committed fence.
+- `release PUBLIC_HEX DECISION_FILE` takes the separately signed owner RELEASE
+  bundle on stdin. The daemon requires a private launcher release_seed matching
+  release_public. Supply the independently pinned release_public as PUBLIC_HEX.
+- `fetch PUBLIC_HEX CIPHERTEXT_FILE` takes the exact decision packet on stdin.
+- `open PUBLIC_HEX OWNER_BINARY ROOT SLOT RESULT_FILE` takes the same packet,
+  fetches again and asks the owner process to redeem a fresh manifest challenge.
+  The private slot needs the approved plan, consent, key context, local key,
+  release approval and policy, receipt, release and detached signature. Pin
+  the daemon UID, release digest, release and engine identities and capability
+  in the owner open policy. The packet alone cannot establish trust.
+
+Use absolute owner paths and new files in a private directory. Only consume
+files on successful exit. The CLI writes labels to stdout and creates output
+files with mode 0600. The opened result is exactly two bytes.

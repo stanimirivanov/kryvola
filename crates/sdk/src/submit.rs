@@ -206,7 +206,7 @@ impl Client {
         }
         Ok(s)
     }
-    fn send(&self, code: u8, controls: &[&[u8]], data: &[u8], expect: Value) -> Result<()> {
+    pub(crate) fn exchange(&self, code: u8, controls: &[&[u8]], data: &[u8]) -> Result<Vec<u8>> {
         let mut s = self.connect()?;
         let end = Instant::now() + Duration::from_secs(30);
         let remaining = || {
@@ -244,8 +244,17 @@ impl Client {
             }
             reply.extend_from_slice(&buf[..n]);
         }
-        if reply != bytes(&expect) {
-            return Err(RuntimeCode::decode(&reply).unwrap_or(Unavailable));
+        if reply.is_empty() || reply.len() > CONTROL_BYTES {
+            return Err(Unavailable);
+        }
+        if let Ok(code) = RuntimeCode::decode(&reply) {
+            return Err(code);
+        }
+        Ok(reply)
+    }
+    fn send(&self, code: u8, controls: &[&[u8]], data: &[u8], expect: Value) -> Result<()> {
+        if self.exchange(code, controls, data)? != bytes(&expect) {
+            return Err(Unavailable);
         }
         Ok(())
     }
