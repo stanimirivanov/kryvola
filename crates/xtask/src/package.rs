@@ -193,7 +193,7 @@ fn output(cmd: &mut Command) -> io::Result<String> {
         .trim_end()
         .to_owned())
 }
-fn source() -> io::Result<String> {
+pub(super) fn source() -> io::Result<String> {
     let status =
         output(Command::new("git").args(["status", "--porcelain", "--untracked-files=all"]))?;
     require(status.lines().all(|line| line.starts_with("?? .codex/")))?;

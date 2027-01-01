@@ -135,7 +135,18 @@ jobs:
             }
           });
           RULE
-          timeout 420 cargo test --locked --profile owner -p kryvola-sdk --lib installed_pair -- --ignored --nocapture
+          cargo test --locked --profile owner -p kryvola-sdk --lib --no-run
+          report=target/m15-envelope.json
+          pin=$(target/debug/xtask envelope "$report" 1)
+          target/debug/xtask check-envelope "$report" "$pin"
+          echo "envelope_sha256=$pin" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the sanitized serial report including failures
+        if: always() && hashFiles('target/m15-envelope.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: m15-envelope
+          path: target/m15-envelope.json
+          if-no-files-found: error
       - name: Record installed run time
         if: always() && env.PROBE_START != ''
         run: echo "run_seconds=$(( $(date +%s) - PROBE_START ))" >> "$GITHUB_STEP_SUMMARY"

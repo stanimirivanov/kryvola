@@ -42,6 +42,14 @@ fn write(root: &Path, suffix: &str, value: &Value) {
 fn request(client: &Client, owner: &Path, i: u8) -> String {
     let home = private(Path::new("/var/tmp"), 0o700);
     let root = home.path();
+    let start = Instant::now();
+    let mut last = start;
+    let mut stages = json!({});
+    let mut mark = |name: &str| {
+        let now = Instant::now();
+        stages[name] = json!((now - last).as_nanos() as u64);
+        last = now;
+    };
     assert!(
         Command::new(owner)
             .arg("init")
@@ -52,18 +60,23 @@ fn request(client: &Client, owner: &Path, i: u8) -> String {
             .unwrap()
             .success()
     );
+    mark("keygen");
     let encrypted = Encrypted::encrypt(owner, root, "test", [255, 17]).unwrap();
+    mark("encrypt");
+    let input_bytes = encrypted.evaluation_key().len() + encrypted.ciphertext().len();
     let (p, context) = serial(encrypted, i);
     let signer = key(7);
     let compute = sign_for(&p, &signer, "COMPUTE", "0");
     let submit = p.authorize(&compute, &public(7)).unwrap();
+    mark("approve");
     let h = client.submit(&submit).expect("durable admission");
+    mark("submit");
     assert_eq!(h.operation_id, format!("operation-{i}"));
     println!("request {i} admitted");
-    let start = Instant::now();
+    let wait = Instant::now();
     loop {
         assert!(
-            start.elapsed() < Duration::from_secs(60),
+            wait.elapsed() < Duration::from_secs(60),
             "selection timeout"
         );
         match client.status(&h) {
@@ -74,13 +87,16 @@ fn request(client: &Client, owner: &Path, i: u8) -> String {
             other => panic!("selection {other:?}"),
         }
     }
+    mark("select");
     let wire = sign_for(&p, &signer, "RELEASE", "0");
     let packet = client
         .release(&h, &wire, &public(8))
         .expect("signed release");
+    mark("release");
     let fetched = client
         .fetch(&h, &packet, &public(8))
         .expect("authorized read");
+    mark("fetch");
     let approved: Value = serde_json::from_slice(&wire).unwrap();
     let decision: Value = serde_json::from_slice(&packet).unwrap();
     let plan = &serde_json::from_slice::<Value>(&p.approval_request()).unwrap()["plan"];
@@ -122,7 +138,22 @@ fn request(client: &Client, owner: &Path, i: u8) -> String {
             .expect("verified opening"),
         [89, 250]
     );
+    mark("open");
     assert_eq!(client.status(&h), Ok(State::Released));
+    let peak = fs::read_to_string("/proc/self/status")
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .parse::<u64>()
+        .unwrap();
+    let row = json!({"request":i,"plan":approved["approval"]["plan_digest"],"instance":instance,"key":context["evaluation_key_blob_digest"],
+        "input_bytes":input_bytes,"output_bytes":fetched.ciphertext().len(),"peak_kib":peak,
+        "request_ns":(last-start).as_nanos() as u64,"stages_ns":stages,"matched":true});
+    println!("M15_SAMPLE {row}");
     println!("request {i} opened and matched reference");
     context["evaluation_key_blob_digest"]
         .as_str()
