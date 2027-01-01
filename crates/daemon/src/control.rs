@@ -176,7 +176,7 @@ impl Runtime<'_> {
             tenant,
             self.compute.trust.signer,
             Some((store, &self.compute)),
-            signer.map(|s| (self, s)),
+            Some((self, signer)),
         )
     }
 }
@@ -187,7 +187,7 @@ fn route(
     tenant: &str,
     owner: &str,
     submission: Option<(&crate::store::Store, &crate::admission::ComputePolicy<'_>)>,
-    authority: Option<(&Runtime<'_>, &Ed25519KeyPair)>,
+    authority: Option<(&Runtime<'_>, Option<&Ed25519KeyPair>)>,
 ) -> io::Result<()> {
     use crate::peer::{Role, Scope, identifier};
     let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
@@ -211,8 +211,18 @@ fn route(
     };
     read(&mut header)?;
     if header == [8, 1] && peer.role() == Role::Owner {
-        let (runtime, signer) = authority.ok_or_else(denied)?;
+        let (runtime, Some(signer)) = authority.ok_or_else(denied)? else {
+            return Err(denied());
+        };
         return runtime.receive_release(db, tenant, signer, stream.try_clone()?);
+    }
+    if let [code @ (9 | 10), 1] = header {
+        if peer.role() != Role::Owner {
+            return Err(denied());
+        }
+        let (runtime, _) = authority.ok_or_else(denied)?;
+        let (store, _) = submission.ok_or_else(denied)?;
+        return runtime.read_result(db, store, &peer, tenant, code == 10);
     }
     if let [code @ 4..=6, 1] = header {
         let (store, policy) = submission.ok_or_else(denied)?;
