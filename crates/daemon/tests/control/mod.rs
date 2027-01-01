@@ -99,3 +99,37 @@ fn admin_fence_is_distinct_scoped_and_one_use() {
         "RECOVERY_FENCED"
     );
 }
+
+#[test]
+fn launcher_scope_precedes_credential_issuance() {
+    let (_root, mut db, _) = setup();
+    for (role, code, owner, ok) in [
+        (Role::Owner, 1, "other", false),
+        (Role::Admin, 1, "owner-1", false),
+        (Role::Owner, 3, "owner-1", false),
+        (Role::Worker, 2, "owner-1", false),
+        (Role::Owner, 1, "owner-1", true),
+        (Role::Admin, 3, "owner-1", true),
+    ] {
+        let (peer, mut client) = Peer::fixture(role);
+        client.write_all(&[code, 11]).unwrap();
+        client.write_all(b"operation-1").unwrap();
+        client.write_all(&0u64.to_le_bytes()).unwrap();
+        std::thread::scope(|s| {
+            let task = s.spawn(|| serve_local(&mut db, peer, "tenant-1", owner));
+            let mut token = [0; 32];
+            if ok {
+                client.read_exact(&mut token).unwrap();
+                client.write_all(&[code]).unwrap();
+                client.write_all(&token).unwrap();
+                client.shutdown(Shutdown::Write).unwrap();
+                let response: Value = serde_json::from_reader(client).unwrap();
+                assert_eq!(response["schema_version"], "1");
+                assert!(response.get("code").is_none());
+            } else {
+                assert!(client.read_exact(&mut token).is_err());
+            }
+            assert_eq!(task.join().unwrap().is_ok(), ok);
+        });
+    }
+}
