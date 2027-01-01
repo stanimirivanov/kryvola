@@ -40,6 +40,16 @@ fn private_launcher_restores_the_same_registry_and_refuses_production() {
         std::fs::create_dir(&control).unwrap();
         std::fs::set_permissions(&control, std::fs::Permissions::from_mode(0o750)).unwrap();
         config["control"] = json!(control);
+        if index == 1 {
+            use ring::signature::{Ed25519KeyPair, KeyPair};
+            let signer = Ed25519KeyPair::from_seed_unchecked(&[9; 32]).unwrap();
+            config["release_seed"] = json!("09".repeat(32));
+            config["release_public"] = json!(
+                blake3::Hash::from_bytes(signer.public_key().as_ref().try_into().unwrap())
+                    .to_hex()
+                    .as_str()
+            );
+        }
         let mut child = spawn(&config);
         let start = Instant::now();
         loop {
@@ -69,6 +79,9 @@ fn private_launcher_restores_the_same_registry_and_refuses_production() {
     std::fs::create_dir(&fresh).unwrap();
     std::fs::set_permissions(&fresh, std::fs::Permissions::from_mode(0o750)).unwrap();
     config["control"] = json!(fresh);
+    config["release_seed"] = json!("08".repeat(32));
+    assert!(!spawn(&config).wait().unwrap().success());
+    config.as_object_mut().unwrap().remove("release_seed");
     config["owner_uid"] = json!(uid);
     assert!(!spawn(&config).wait().unwrap().success());
     config["owner_uid"] = json!(uid + 1);

@@ -190,3 +190,161 @@ impl Principal<'_> {
         request.stream.write_all(&serde_json::to_vec(&response)?)
     }
 }
+
+use crate::{
+    attempt::{Operation, release::ReleasePolicy, selection::Selected},
+    runner::Runtime,
+};
+use kryvola_protocol::Trust;
+use ring::signature::{Ed25519KeyPair, KeyPair};
+
+// A receipt's signer is never supplied by the release requester. Recover
+// the execution pin from the same private unit record used at launch.
+struct ExecutionPin {
+    instance: String,
+    public: [u8; 32],
+    receipt: Value,
+    target: Selected,
+}
+
+impl Runtime<'_> {
+    fn execution_pin(
+        &self,
+        db: &mut Database,
+        op: &Operation<'_>,
+    ) -> rusqlite::Result<ExecutionPin> {
+        db.write(|tx| {
+            let target = op.selected(tx)?.ok_or(rusqlite::Error::InvalidQuery)?;
+            let (instance, wire): (String, Vec<u8>) = tx.query_row(
+                "SELECT u.instance,r.wire FROM executions e
+                 JOIN units u ON u.run=e.execution AND u.parent=e.parent
+                 JOIN attempts a ON a.execution=e.parent AND u.epoch=a.epoch AND u.fence=a.fence
+                 JOIN operations o ON o.tenant=e.tenant AND o.operation_id=e.operation_id
+                 JOIN receipts r ON r.execution=e.execution
+                 WHERE e.execution=?1 AND o.tenant=?2 AND o.operation_id=?3 AND o.principal=?4
+                 AND r.digest=?5",
+                rusqlite::params![
+                    target.execution,
+                    op.tenant,
+                    op.id,
+                    self.compute.trust.signer,
+                    target.receipt
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            let seed = blake3::keyed_hash(
+                self.engine_root,
+                format!("kryvola/local-execution/v1\0{instance}").as_bytes(),
+            );
+            let engine = Ed25519KeyPair::from_seed_unchecked(seed.as_bytes())
+                .map_err(|_| rusqlite::Error::InvalidQuery)?;
+            let public = engine
+                .public_key()
+                .as_ref()
+                .try_into()
+                .map_err(|_| rusqlite::Error::InvalidQuery)?;
+            let receipt =
+                serde_json::from_slice(&wire).map_err(|_| rusqlite::Error::InvalidQuery)?;
+            Ok(ExecutionPin {
+                instance,
+                public,
+                receipt,
+                target,
+            })
+        })
+    }
+
+    fn policy<'a>(&'a self, pin: &'a ExecutionPin) -> ReleasePolicy<'a> {
+        ReleasePolicy {
+            compute: ComputePolicy {
+                trust: Trust {
+                    ..self.compute.trust
+                },
+                ..self.compute
+            },
+            release: Trust {
+                key: self.release_key,
+                signer: "release-1",
+                key_id: "release-1",
+                key_epoch: "1",
+            },
+            engine: Trust {
+                key: &pin.public,
+                signer: "engine-1",
+                key_id: &pin.instance,
+                key_epoch: "1",
+            },
+            capability: self.capability,
+        }
+    }
+
+    fn release(
+        &self,
+        db: &mut Database,
+        tenant: &str,
+        signer: &Ed25519KeyPair,
+        wire: &[u8],
+    ) -> Result<Value> {
+        let deny = RuntimeCode::Forbidden;
+        let signed = kryvola_protocol::verify_release_approval(wire, &self.compute.trust)
+            .map_err(|_| deny)?;
+        let a: Value = serde_json::from_slice(&signed.payload).map_err(|_| deny)?;
+        if a["tenant_scope"] != tenant
+            || a["recipient"] != self.compute.trust.signer
+            || signer.public_key().as_ref() != self.release_key
+        {
+            return Err(deny);
+        }
+        let op = Operation {
+            tenant,
+            id: a["operation_id"].as_str().ok_or(deny)?,
+            workflow: a["workflow_epoch"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .ok_or(deny)?,
+        };
+        let pin = self.execution_pin(db, &op).map_err(|_| deny)?;
+        let decision = self
+            .policy(&pin)
+            .commit(
+                db,
+                &op,
+                &pin.target,
+                wire,
+                |msg| Ok(signer.sign(msg).as_ref().to_vec()),
+                clock,
+            )
+            .map_err(|_| deny)?;
+        let parse = |b: &[u8]| serde_json::from_slice::<Value>(b).map_err(|_| Unavailable);
+        Ok(json!({"schema_version":"1","disclosure_id":decision.id,
+            "release":parse(&decision.payload)?,"signature":parse(&decision.signature)?,
+            "receipt":pin.receipt,"engine_public":blake3::Hash::from_bytes(pin.public).to_hex().as_str(),
+            "instance":pin.instance}))
+    }
+
+    pub(crate) fn receive_release(
+        &self,
+        db: &mut Database,
+        tenant: &str,
+        signer: &Ed25519KeyPair,
+        stream: UnixStream,
+    ) -> io::Result<()> {
+        let mut req = Request {
+            stream,
+            deadline: Instant::now() + Duration::from_secs(5),
+        };
+        let response = req
+            .frame()
+            .and_then(|wire| {
+                req.end()?;
+                self.release(db, tenant, signer, &wire)
+            })
+            .unwrap_or_else(RuntimeCode::body);
+        let raw = serde_json::to_vec(&response)?;
+        req.stream.set_write_timeout(Some(Duration::from_secs(5)))?;
+        if raw.len() > CONTROL_BYTES {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        req.stream.write_all(&raw)
+    }
+}

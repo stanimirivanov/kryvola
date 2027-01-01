@@ -208,3 +208,108 @@ mod read;
 
 #[path = "recovery.rs"]
 mod recovery;
+
+#[test]
+fn local_release_requires_the_selected_unit_and_independent_approval() {
+    use crate::runner::Runtime;
+    let mut c = Case::new();
+    let instance = "1".repeat(32);
+    let root = [3; 32];
+    let seed = blake3::keyed_hash(
+        &root,
+        format!("kryvola/local-execution/v1\0{instance}").as_bytes(),
+    );
+    let engine = Ed25519KeyPair::from_seed_unchecked(seed.as_bytes()).unwrap();
+    let engine_pin = Trust {
+        key_id: &instance,
+        ..trust(&engine, "engine-1")
+    };
+    let wire = c.wire();
+    let wrong = Ed25519KeyPair::from_seed_unchecked(&[4; 32]).unwrap();
+    let runtime = Runtime {
+        compute: ComputePolicy {
+            trust: trust(&c.owner, "owner-1"),
+            policy_digest: &"d".repeat(64),
+            policy_epoch: "2",
+            session_epoch: "0",
+            engine_digest: &"3".repeat(64),
+        },
+        engine_root: &root,
+        release_key: c.signer.public_key().as_ref().try_into().unwrap(),
+        capability: &"ab".repeat(32),
+    };
+    let deliver = |db: &mut Database, role, signer, approval: &[u8]| {
+        let (peer, mut client) = Peer::fixture(role);
+        client.write_all(&[8, 1]).unwrap();
+        client
+            .write_all(&(approval.len() as u32).to_le_bytes())
+            .unwrap();
+        client.write_all(approval).unwrap();
+        client.shutdown(Shutdown::Write).unwrap();
+        runtime
+            .serve(db, peer, "tenant-1", &c.race.store, signer)
+            .ok()?;
+        serde_json::from_reader::<_, Value>(client).ok()
+    };
+    let db = &mut c.race.db;
+    db.write(crate::supervisor::initialize).unwrap();
+    let owner = Role::Owner;
+    let signer = Some(&c.signer);
+    assert!(deliver(db, Role::Worker, signer, &wire).is_none());
+    assert!(deliver(db, owner, None, &wire).is_none());
+    assert_eq!(
+        deliver(db, owner, signer, &wire).unwrap()["code"],
+        "FORBIDDEN"
+    );
+    db.write(|tx| {
+        tx.execute(
+            "INSERT INTO units(instance,run,parent,phase,epoch,fence)
+        SELECT ?1,e.execution,e.parent,'DONE',a.epoch,a.fence FROM executions e
+        JOIN attempts a ON a.execution=e.parent WHERE e.execution=?2",
+            params![instance, c.target.execution],
+        )?;
+        let old: Vec<u8> = tx.query_row(
+            "SELECT wire FROM receipts WHERE execution=?1",
+            [&c.target.execution],
+            |r| r.get(0),
+        )?;
+        let checked =
+            kryvola_protocol::verify_receipt(&old, "tenant-1", &trust(&c.engine, "engine-1"))
+                .unwrap();
+        let claim = serde_json::from_slice(&checked.payload).unwrap();
+        let raw =
+            kryvola_protocol::sign_receipt(&claim, &c.target.upload, &engine, &engine_pin).unwrap();
+        tx.execute(
+            "UPDATE receipts SET wire=?1 WHERE execution=?2",
+            params![raw, c.target.execution],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        deliver(db, owner, Some(&wrong), &wire).unwrap()["code"],
+        "FORBIDDEN"
+    );
+    assert_eq!(
+        deliver(db, owner, signer, b"{}").unwrap()["code"],
+        "FORBIDDEN"
+    );
+    let count = db
+        .write(|tx| {
+            tx.query_row("SELECT count(*) FROM disclosures", [], |r| {
+                r.get::<_, i64>(0)
+            })
+        })
+        .unwrap();
+    assert_eq!(count, 0);
+    let value = deliver(db, owner, signer, &wire).unwrap();
+    assert_eq!(value["release"]["output_manifest_digest"], c.target.digest);
+    assert_eq!(value["receipt"]["execution_id"], c.target.execution);
+    assert_eq!(value, deliver(db, owner, signer, &wire).unwrap());
+    ReleasePolicy::revoke(db, value["release"]["approval_digest"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        deliver(db, owner, signer, &wire).unwrap()["code"],
+        "FORBIDDEN"
+    );
+    assert_eq!(c.count(), 1);
+}
