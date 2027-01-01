@@ -14,6 +14,8 @@ fn integer(value: u64) -> Result<i64> {
     i64::try_from(value).map_err(|_| Error::InvalidQuery)
 }
 
+#[path = "release.rs"]
+pub(crate) mod release;
 #[path = "selection.rs"]
 pub(crate) mod selection;
 
@@ -34,6 +36,11 @@ pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
  upload TEXT UNIQUE NOT NULL REFERENCES executions(upload),
  digest TEXT NOT NULL, receipt TEXT UNIQUE NOT NULL REFERENCES receipts(digest),
  PRIMARY KEY(tenant,operation_id), FOREIGN KEY(tenant,operation_id) REFERENCES attempts
+ ) STRICT;
+ CREATE TABLE IF NOT EXISTS revoked(approval TEXT PRIMARY KEY) STRICT;
+ CREATE TABLE IF NOT EXISTS disclosures(
+ id TEXT PRIMARY KEY, execution TEXT UNIQUE NOT NULL REFERENCES selected(execution),
+ approval BLOB NOT NULL, payload BLOB NOT NULL, signature BLOB NOT NULL
  ) STRICT;
  CREATE TABLE IF NOT EXISTS barriers(
  tenant TEXT NOT NULL, operation_id TEXT NOT NULL, fence INTEGER NOT NULL,
@@ -164,6 +171,11 @@ impl Operation<'_> {
         let next = self.workflow.checked_add(1).ok_or(Error::InvalidQuery)?;
         let fence = db.write(|tx| self.barrier(tx, None, Some(next.to_string())))?;
         Ok((fence, next))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cancel_in_test(&self, tx: &Transaction<'_>) -> Result<u64> {
+        self.barrier(tx, Some("cancel"), None)
     }
 
     fn barrier(

@@ -142,3 +142,28 @@ pub fn verify_release(
         disclosure_id,
     })
 }
+
+/// Detached owner-agent approval. The registry checks the exact operation,
+/// recipient, current validity, policy and revocation under its writer lock.
+pub fn verify_release_approval(wire: &[u8], trust: &Trust<'_>) -> Result<Representation, Error> {
+    if wire.len() > crate::runtime::CONTROL_BYTES {
+        return Err(Error::Format);
+    }
+    let doc: Value = serde_json::from_slice(wire).map_err(|_| Error::Format)?;
+    let approval = &doc["approval"];
+    if canonical(&doc)? != wire
+        || doc.as_object().is_none_or(|o| o.len() != 3)
+        || doc["assurance"] != "CONFIDENTIALITY_ONLY"
+        || approval["purpose"] != "RELEASE"
+        || !super::APPROVAL_SCHEMA.is_valid(approval)
+        || number(&approval["valid_from_unix_ms"])? >= number(&approval["expires_unix_ms"])?
+    {
+        return Err(Error::Format);
+    }
+    verify_signed(
+        "approval",
+        canonical(approval)?,
+        &canonical(&doc["envelope"])?,
+        Signer::Pinned(trust),
+    )
+}
