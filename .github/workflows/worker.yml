@@ -38,7 +38,7 @@ jobs:
           cargo test --locked --profile owner -p kryvola-owner --test worker --no-run
       - name: Stage a disposable root and runtime-only service
         run: |
-          root=/var/lib/kryvola-workers/qualify
+          root=/var/lib/kryvola-workers/image
           sudo install -d -m 0755 "$root"
           sudo install -m 0555 target/x86_64-unknown-linux-gnu/owner/kryvola-worker "$root/worker"
           status=0
@@ -56,5 +56,5 @@ jobs:
           timeout 1100 cargo test --locked --profile owner -p kryvola-owner --test worker -- --ignored --nocapture
       - if: failure()
         run: |
-          sudo find /var/lib/kryvola-workers/qualify -xdev -maxdepth 4 -printf "%m %y %p\n"
+          sudo find /var/lib/kryvola-workers/image -xdev -maxdepth 4 -printf "%m %y %p\n"
           sudo systemctl status kryvola-worker@qualify.service --no-pager

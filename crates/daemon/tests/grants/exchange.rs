@@ -24,7 +24,7 @@ enum Case {
 }
 
 fn run(case: Case) {
-    let (root, mut db, store, lease, _) = fixture();
+    let (root, mut db, store, mut lease, _) = fixture();
     let owner = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
     let engine = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
     let mut output: Value = serde_json::from_slice(&manifest("engine-1")).unwrap();
@@ -77,6 +77,16 @@ fn run(case: Case) {
             engine_digest: &"3".repeat(64),
         },
     };
+    if case == Case::LostAck {
+        db.write(crate::supervisor::initialize).unwrap();
+        db.write(|tx| tx.execute("UPDATE attempts SET execution='lease-1'", []))
+            .unwrap();
+        lease.attempt.execution = "lease-1".into();
+        crate::pending::Scanner::default()
+            .poll(&mut db, std::time::Instant::now(), clock)
+            .unwrap();
+        operation().advance(&mut db, None, clock).unwrap();
+    }
     let (peer, mut remote) = Peer::fixture(Role::Worker);
     let exec = Execution::bind(&mut db, operation(), &lease, "run-1", &peer).unwrap();
     let mut other = Database::open(root.path()).unwrap();
@@ -169,6 +179,24 @@ fn run(case: Case) {
         i64::from(matches!(case, Case::Commit | Case::LostAck))
     );
     assert_eq!(outcome.is_ok(), case == Case::Commit);
+    if case == Case::LostAck {
+        for _ in 0..3 {
+            let mut db = Database::open(root.path()).unwrap();
+            crate::runner::drive(
+                &mut db,
+                &store,
+                &mut crate::supervisor::Systemd::System,
+                |_, _, _, _, _, _| panic!("committed work must not relaunch"),
+            )
+            .unwrap();
+            let target = db.write(|tx| operation().selected(tx)).unwrap().unwrap();
+            assert_eq!(target.execution, "run-1");
+            assert_eq!(
+                operation().status(&mut db).unwrap().result,
+                Some("COMPUTE_SELECTED")
+            );
+        }
+    }
 }
 
 #[test]

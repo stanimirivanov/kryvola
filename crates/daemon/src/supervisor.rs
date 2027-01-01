@@ -1,5 +1,5 @@
 //! One service-manager instance per physical execution. Never signal a PID.
-//! Only the coordinator controls the instance namespace and stages its root.
+//! The coordinator controls the instance namespace. The installed image is read-only.
 use crate::{
     attempt::{Lease, Operation, workflow},
     db::Database,
@@ -168,7 +168,7 @@ impl Unit {
         })?
         .ok_or(Error::InvalidQuery)
     }
-    fn name(&self) -> Result<String> {
+    pub(crate) fn name(&self) -> Result<String> {
         if !valid(&self.instance) {
             return Err(Error::InvalidQuery);
         }
