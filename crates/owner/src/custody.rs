@@ -2,7 +2,7 @@
 use kryvola_owner_agent::{Action, Store, execute_with_codec, lookup, validate_slot};
 use std::{
     ffi::OsStr,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::Path,
 };
 use zeroize::Zeroizing;
@@ -19,9 +19,10 @@ fn recovery(mut input: impl Read) -> Result<Zeroizing<[u8; 32]>, &'static str> {
 pub fn run(action: &OsStr, root: &Path, slot: &OsStr) -> Result<(), &'static str> {
     let slot = slot.to_str().ok_or("OWNER_SLOT")?;
     validate_slot(slot)?;
+    let encrypt = action == "encrypt";
     let action = match action.to_str() {
         Some("init") => Action::Init,
-        Some("check") => Action::Check,
+        Some("check" | "encrypt") => Action::Check,
         Some("backup") => Action::Backup,
         Some("restore") => Action::Restore,
         _ => return Err("OWNER_ARGUMENT"),
@@ -38,7 +39,31 @@ pub fn run(action: &OsStr, root: &Path, slot: &OsStr) -> Result<(), &'static str
         slot,
         &local,
         backup.as_deref(),
-        |op, input| super::invoke(op, input).map_err(|_| "OWNER_CODEC_FAILED"),
+        |op, input| {
+            if !encrypt {
+                return super::invoke(op, input).map_err(|_| "OWNER_CODEC_FAILED");
+            }
+            // Check supplies the slot-bound envelope without mutating custody.
+            let [local, context, recovery, backup, sealed] = input else {
+                return Err("OWNER_CODEC_FAILED");
+            };
+            let mut pair = Zeroizing::new([0; 2]);
+            let mut stdin = io::stdin().lock();
+            stdin.read_exact(&mut *pair).map_err(|_| "OWNER_ARGUMENT")?;
+            if stdin.read(&mut [0]).map_err(|_| "OWNER_ARGUMENT")? != 0 {
+                return Err("OWNER_ARGUMENT");
+            }
+            let frame = super::invoke(
+                "encrypt",
+                &[local, context, recovery, backup, &*pair, sealed],
+            )
+            .map_err(|_| "OWNER_CODEC_FAILED")?;
+            io::stdout()
+                .lock()
+                .write_all(&frame)
+                .map_err(|_| "OWNER_CODEC_FAILED")?;
+            Ok(Zeroizing::new(Vec::new()))
+        },
     )
 }
 

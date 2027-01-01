@@ -28,7 +28,7 @@ fn unavailable_session_and_invalid_slot_leave_no_files() {
     let invalid = run("init", dir.path(), "../bad", &[]);
     assert!(!invalid.status.success());
     assert_eq!(invalid.stderr, b"OWNER_SLOT\n");
-    for action in ["init", "backup", "restore", "check"] {
+    for action in ["init", "backup", "restore", "check", "encrypt"] {
         let result = run(action, dir.path(), "locked", &[1; 32]);
         assert!(!result.status.success());
         assert!(result.stdout.is_empty());

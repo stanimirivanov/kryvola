@@ -79,3 +79,43 @@ fn opens_only_the_bound_pair() {
         }
     }
 }
+
+#[test]
+fn encrypt_exports_only_the_bound_public_artifacts() {
+    use kryvola_owner_crypto::{OpenBinding, OwnerKey, blob_digest};
+    let key = OwnerKey::generate().unwrap();
+    let sealed = key.seal(&[1; 32], &[2; 32]).unwrap();
+    for context in [2, 3] {
+        let mut child = owner()
+            .args(["--codec", "encrypt"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        for part in [&[1; 32][..], &[context; 32], &[0; 64], &[19, 42], &sealed] {
+            input.write_all(part).unwrap();
+        }
+        drop(input);
+        let output = child.wait_with_output().unwrap();
+        if context != 2 {
+            assert!(!output.status.success());
+            assert!(output.stdout.is_empty());
+            assert_eq!(output.stderr, b"OWNER_CODEC_FAILED\n");
+            continue;
+        }
+        assert!(output.status.success());
+        assert!(output.stderr.is_empty());
+        let bytes = output.stdout;
+        let size = |i| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap()) as usize;
+        let (evaluation, pair) = bytes[8..].split_at(size(0));
+        assert!(evaluation == key.evaluation_key());
+        assert_eq!(pair.len(), size(4));
+        let binding = OpenBinding {
+            evaluation_key_digest: blob_digest(evaluation),
+            result_blob_digest: blob_digest(pair),
+        };
+        assert_eq!(key.open_result(binding, pair).unwrap(), [19, 42]);
+    }
+}

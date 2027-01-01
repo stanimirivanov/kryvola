@@ -5,6 +5,7 @@ use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 pub const MAX_ENVELOPE: usize = (65 << 20) + 40;
+pub const MAX_EXPORT: usize = 8 + (64 << 20) + MAX_PAIR;
 const MAX_PAIR: usize = 2 * ((1 << 20) + 8);
 
 fn bounded(input: impl Read, max: usize) -> Result<Vec<u8>> {
@@ -29,6 +30,26 @@ pub fn run(op: &str) -> Result<()> {
     }
     let [local, context, recovery, backup_context] = &*fields;
     let mut output = io::stdout().lock();
+    if op == "encrypt" {
+        let mut pair = Zeroizing::new([0; 2]);
+        input.read_exact(&mut *pair).map_err(|_| ())?;
+        let sealed = bounded(input, MAX_ENVELOPE)?;
+        let key = OwnerKey::restore(local, context, &sealed).map_err(|_| ())?;
+        let evaluation = key.evaluation_key();
+        let ciphertext = key.encrypt_pair(*pair).map_err(|_| ())?;
+        if !(1..=64 << 20).contains(&evaluation.len())
+            || !(1..=MAX_PAIR).contains(&ciphertext.len())
+        {
+            return Err(());
+        }
+        for bytes in [evaluation, &ciphertext] {
+            output
+                .write_all(&(bytes.len() as u32).to_le_bytes())
+                .map_err(|_| ())?;
+        }
+        output.write_all(evaluation).map_err(|_| ())?;
+        return output.write_all(&ciphertext).map_err(|_| ());
+    }
     if op == "open-result" {
         let mut size = [0; 8];
         input.read_exact(&mut size).map_err(|_| ())?;

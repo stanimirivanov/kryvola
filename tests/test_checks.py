@@ -321,6 +321,11 @@ class ProductWorkspaceTests(unittest.TestCase):
             ("entrypoint", "fabric", "platform"),
         )
 
+    def test_sdk_runs_all_reference_components(self):
+        sdk = "crates/sdk/src/lib.rs"
+        self.assertEqual(checks.select([sdk]), checks.CORE)
+        self.assertEqual(checks.select([sdk, "engines/Cargo.lock"]), checks.ALL)
+
     def test_owner_runs_with_native_and_custody_references(self):
         self.assertEqual(
             checks.select(["crates/owner/src/main.rs"]),
