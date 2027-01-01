@@ -202,3 +202,6 @@ fn corrupted_owner_signature_or_expiry_during_signing_rolls_back() {
     assert_eq!(c.count(), 0);
     c.commit().unwrap();
 }
+
+#[path = "read.rs"]
+mod read;

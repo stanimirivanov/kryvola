@@ -170,6 +170,48 @@ impl Store {
     }
 }
 
+impl Verified {
+    /// Recover verified the entire file before any response. Check each
+    /// bounded chunk again on the same descriptor immediately before use.
+    pub(crate) fn checked_chunk(
+        &mut self,
+        manifest: &Value,
+        index: usize,
+    ) -> io::Result<Option<Vec<u8>>> {
+        let size = number(&manifest["serialized_bytes"])?;
+        if self.file.metadata()?.len() != size {
+            return Err(invalid());
+        }
+        let entries = manifest["ordered_chunk_entries"]
+            .as_array()
+            .ok_or_else(invalid)?;
+        let Some(entry) = entries.get(index) else {
+            if index != entries.len() || self.file.stream_position()? != size {
+                return Err(invalid());
+            }
+            return Ok(None);
+        };
+        let len = number(&entry["byte_length"])?;
+        if !(1..=MAX_CHUNK).contains(&len)
+            || self.file.stream_position()? != number(&entry["byte_offset"])?
+        {
+            return Err(invalid());
+        }
+        let mut data = vec![0; len as usize];
+        self.file.read_exact(&mut data)?;
+        let hash = blake3::Hasher::new()
+            .update(b"kryvola/chunk/v1\0")
+            .update(&(index as u64).to_le_bytes())
+            .update(&len.to_le_bytes())
+            .update(&data)
+            .finalize();
+        if entry["chunk_digest"] != hash.to_hex().as_str() || self.file.metadata()?.len() != size {
+            return Err(invalid());
+        }
+        Ok(Some(data))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +265,10 @@ mod tests {
             Err(io::ErrorKind::StorageFull.into())
         });
         assert!(matches!(result,Err(e) if e.kind()==io::ErrorKind::StorageFull));
-        assert_eq!(store.recover(&id, &bytes).unwrap().digest(), id);
+        let mut file = store.recover(&id, &bytes).unwrap();
+        assert_eq!(file.digest(), id);
+        assert_eq!(file.checked_chunk(v, 0).unwrap().unwrap(), b"da");
+        assert_eq!(file.checked_chunk(v, 1).unwrap().unwrap(), b"ta");
+        assert!(file.checked_chunk(v, 2).unwrap().is_none());
     }
 }
