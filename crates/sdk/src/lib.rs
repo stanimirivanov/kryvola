@@ -106,3 +106,18 @@ mod tests {
         assert_eq!(value.ciphertext, [33]);
     }
 }
+
+#[cfg(test)]
+mod submission_tests;
+
+mod submit;
+pub use kryvola_protocol::runtime::RuntimeCode;
+pub use submit::{Client, Handle, Prepared, Submission};
+pub fn digest(domain: &str, data: &[u8]) -> String {
+    blake3::Hasher::new()
+        .update(format!("kryvola/{domain}\0").as_bytes())
+        .update(data)
+        .finalize()
+        .to_hex()
+        .to_string()
+}

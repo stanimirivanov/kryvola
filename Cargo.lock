@@ -1095,6 +1095,17 @@ dependencies = [
 [[package]]
 name = "kryvola-sdk"
 version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "kryvola-daemon",
+ "kryvola-plan",
+ "kryvola-protocol",
+ "ring",
+ "rustix",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "kryvola-worker"

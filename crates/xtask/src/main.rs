@@ -66,6 +66,7 @@ fn check_role(role: &str) -> Result<(), &'static str> {
         "xtask" => include_str!("../xtask.features"),
         "kryvola-oracle" => include_str!("../oracle.features"),
         "kryvola-plan" => include_str!("../plan.features"),
+        "kryvola-sdk" => include_str!("../sdk.features"),
         "kryvola-owner" => include_str!("../owner.features"),
         "kryvola-daemon" => include_str!("../daemon.features"),
         "kryvola-worker" => include_str!("../worker.features"),
