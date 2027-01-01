@@ -4,9 +4,12 @@ use rusqlite::{Connection, Error, OpenFlags, Result, Transaction, TransactionBeh
 use rustix::process::geteuid;
 use std::{os::unix::fs::MetadataExt, path::Path, time::Duration};
 
+pub mod recovery;
+
 pub struct Database(Connection);
 impl Database {
     pub fn open(root: &Path) -> Result<Self> {
+        recovery::require_active(root)?;
         let dir = crate::store::directory(root).map_err(|_| Error::InvalidPath(root.to_owned()))?;
         let path = root.join("registry.sqlite3");
         let db = Connection::open_with_flags(
