@@ -17,6 +17,9 @@ impl Case {
     }
     fn for_race(mut race: Race) -> Self {
         let target = race.choose(0).unwrap();
+        Self::with_target(race, target)
+    }
+    fn with_target(mut race: Race, target: Selected) -> Self {
         let raw: Vec<u8> = race
             .db
             .write(|tx| tx.query_row("SELECT registration FROM approvals", [], |r| r.get(0)))
@@ -379,3 +382,6 @@ mod recovery_start;
 
 #[path = "recovery_finish.rs"]
 mod recovery_finish;
+
+#[path = "cancel_cases.rs"]
+mod cancel_cases;
