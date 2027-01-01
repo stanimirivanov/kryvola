@@ -4,7 +4,7 @@ use kryvola_daemon::{
     db::Database,
     peer::{Accounts, Listener},
     runner::Runtime,
-    serve_local,
+    serve_request,
     store::{Store, inputs::ComputePolicy},
 };
 use kryvola_protocol::Trust;
@@ -75,25 +75,38 @@ fn run() -> Option<()> {
     let mut db = Database::open(root).ok()?;
     let mut controls = Database::open(root).ok()?;
     let listener = Listener::bind(Path::new(text("control")?), accounts).ok()?;
-    std::thread::Builder::new()
-        .name("control".into())
-        .spawn(move || {
-            loop {
-                match listener.accept() {
-                    Ok(peer) => {
-                        let _ = serve_local(&mut controls, peer, &tenant, &principal);
+    std::thread::scope(|scope| {
+        let store_ref = &store;
+        let policy = &runtime.compute;
+        std::thread::Builder::new()
+            .name("control".into())
+            .spawn_scoped(scope, move || {
+                loop {
+                    match listener.accept() {
+                        Ok(peer) => {
+                            let _ = serve_request(
+                                &mut controls,
+                                peer,
+                                &tenant,
+                                &principal,
+                                store_ref,
+                                policy,
+                            );
+                        }
+                        Err(e)
+                            if matches!(
+                                e.kind(),
+                                io::ErrorKind::PermissionDenied | io::ErrorKind::Interrupted
+                            ) => {}
+                        Err(_) => std::process::exit(1),
                     }
-                    Err(e)
-                        if matches!(
-                            e.kind(),
-                            io::ErrorKind::PermissionDenied | io::ErrorKind::Interrupted
-                        ) => {}
-                    Err(_) => std::process::exit(1),
                 }
-            }
-        })
-        .ok()?;
-    runtime.run(&mut db, &store).ok()
+            })
+            .ok()?;
+        // The listener must never outlive a failed coordinator.
+        let _ = runtime.run(&mut db, &store);
+        std::process::exit(1)
+    })
 }
 
 fn main() -> ExitCode {

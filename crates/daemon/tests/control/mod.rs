@@ -133,3 +133,50 @@ fn launcher_scope_precedes_credential_issuance() {
         });
     }
 }
+
+#[test]
+fn registration_requires_the_configured_owner() {
+    use crate::{admission::ComputePolicy, store::Store};
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
+    let (root, mut db, _) = setup();
+    let store = Store::open(root.path(), 64).unwrap();
+    let policy = ComputePolicy {
+        trust: kryvola_protocol::Trust {
+            key: &[0; 32],
+            signer: "owner-1",
+            key_id: "key-1",
+            key_epoch: "1",
+        },
+        policy_digest: "",
+        policy_epoch: "1",
+        session_epoch: "0",
+        engine_digest: "",
+    };
+    let context: Vec<u8> = db
+        .write(|tx| tx.query_row("SELECT canonical FROM contexts", [], |r| r.get(0)))
+        .unwrap();
+    let reference: String = db
+        .write(|tx| tx.query_row("SELECT reference FROM contexts", [], |r| r.get(0)))
+        .unwrap();
+    let request=serde_json::to_vec(&json!({"schema_version":"1","key_context_ref":serde_json::from_str::<Value>(&reference).unwrap(),
+        "key_context_base64url":B64.encode(context)})).unwrap();
+    for role in [Role::Worker, Role::Admin, Role::Owner] {
+        let (peer, mut client) = Peer::fixture(role);
+        client.write_all(&[4, 1]).unwrap();
+        client
+            .write_all(&(request.len() as u32).to_le_bytes())
+            .unwrap();
+        client.write_all(&request).unwrap();
+        client.shutdown(Shutdown::Write).unwrap();
+        let reply = serve_request(&mut db, peer, "tenant-1", "owner-1", &store, &policy);
+        if role == Role::Owner {
+            reply.unwrap();
+            assert_eq!(
+                serde_json::from_reader::<_, Value>(client).unwrap()["registered"],
+                true
+            );
+        } else {
+            assert!(reply.is_err());
+        }
+    }
+}

@@ -144,6 +144,27 @@ mod tests;
 /// binds its owner account to one tenant and principal. No tenant, role or
 /// signer is accepted from a remote request.
 pub fn serve_local(db: &mut Database, peer: Peer, tenant: &str, owner: &str) -> io::Result<()> {
+    route(db, peer, tenant, owner, None)
+}
+
+pub fn serve_request(
+    db: &mut Database,
+    peer: Peer,
+    tenant: &str,
+    owner: &str,
+    store: &crate::store::Store,
+    policy: &crate::admission::ComputePolicy<'_>,
+) -> io::Result<()> {
+    route(db, peer, tenant, owner, Some((store, policy)))
+}
+
+fn route(
+    db: &mut Database,
+    peer: Peer,
+    tenant: &str,
+    owner: &str,
+    submission: Option<(&crate::store::Store, &crate::admission::ComputePolicy<'_>)>,
+) -> io::Result<()> {
     use crate::peer::{Role, Scope, identifier};
     let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
     let mut stream = peer.stream();
@@ -165,6 +186,17 @@ pub fn serve_local(db: &mut Database, peer: Peer, tenant: &str, owner: &str) -> 
         Ok(())
     };
     read(&mut header)?;
+    if let [code @ 4..=6, 1] = header {
+        let (store, policy) = submission.ok_or_else(denied)?;
+        if peer.role() != Role::Owner || policy.trust.signer != owner {
+            return Err(denied());
+        }
+        let principal = crate::admission::Principal {
+            tenant,
+            identity: owner,
+        };
+        return principal.receive_submission(db, store, policy, code, peer.stream().try_clone()?);
+    }
     let action = match (header[0], peer.role()) {
         (STATUS, Role::Owner) => Action::Status,
         (CANCEL, Role::Owner) => Action::Cancel,
