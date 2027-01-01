@@ -1,5 +1,33 @@
 # M1 supported envelope
 
+## Rust local measurement
+
+The hosted worker job stages a verified test-only probe and runs
+`target/debug/xtask envelope target/m15-envelope.json 1`. Its stdout is
+the SHA-256 pin. With the same clean checkout, PROBE_ROOT and PROBE_PIN,
+run `target/debug/xtask check-envelope target/m15-envelope.json "$pin"`.
+Use a fresh destination under target for each campaign. Only the sanitized
+report is retained. The pin must come from the trusted run summary.
+
+Each of 1–20 pairs starts a fresh coordinator and disposable owner session.
+COLD runs first, then WARM_SERVICES reuses both. Each operation generates
+a new owner key and starts a new worker. The SDK measures monotonic elapsed
+time from owner initialization through exact opening. Selection includes
+dispatch, evaluation and polling. Serial throughput includes fixture setup
+and teardown. Bytes count serialized inputs and outputs, and peak KiB is
+the SDK process high-water mark across the pair, excluding other roles.
+OS and engine cache state are uncontrolled. The fixed reference must match.
+
+A failed request prevents admission of the report even when a previous
+sample succeeded. The report retains failed and unrun slots. Twenty
+successful pairs are required for nearest-rank p95 against 15 s cold and
+5 s warm. Missing either objective leaves the profile asynchronous.
+No outcome enables production or distribution. Binding the installed
+probe and harness to the checkout provides reproducibility, not attestation.
+
+## Historical Compose profile
+
+
 The versioned [measured snapshot](../evidence/m1-supported-envelope.json) reports
 the locked local Compose path for the frozen FHE-Q1 unsigned-byte pair circuit.
 Its supported scope is **asynchronous local development, serial requests, fresh

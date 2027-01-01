@@ -1,5 +1,6 @@
 //! Inspect production edges per package, without unifying workspace test features.
 mod contracts;
+mod envelope;
 mod foundation;
 mod package;
 use std::process::{Command, ExitCode};
@@ -99,6 +100,8 @@ fn main() -> ExitCode {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
         match action.as_str() {
+            "envelope" => envelope::run(root.as_ref(), value),
+            "check-envelope" => envelope::verify(root.as_ref(), value),
             "package" => package::build(package::Kind::Local, root.as_ref(), value),
             "package-probe" => package::build(package::Kind::Probe, root.as_ref(), value),
             "verify-probe" => package::verify_as(root.as_ref(), value, package::Kind::Probe),
