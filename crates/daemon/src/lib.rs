@@ -4,3 +4,9 @@ mod attempt;
 pub mod db;
 pub mod peer;
 pub mod store;
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "internal until daemon dispatch")
+)]
+mod grants;
