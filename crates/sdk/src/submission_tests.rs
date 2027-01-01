@@ -12,6 +12,10 @@ use serde_json::{Value, json};
 use std::os::unix::{fs::PermissionsExt, net::UnixListener};
 
 fn prepare(encrypted: Encrypted) -> Prepared {
+    serial(encrypted, 1).0
+}
+
+fn serial(encrypted: Encrypted, i: u8) -> (Prepared, Value) {
     let load = |s: &str| serde_json::from_str::<Value>(s).unwrap();
     let mut model = load(include_str!(
         "../../../spec/generated/fixtures/profiles/model.json"
@@ -25,6 +29,7 @@ fn prepare(encrypted: Encrypted) -> Prepared {
     let mut context = load(include_str!("../../../spec/fixtures/canonical/corpus.json"))["objects"]
         [3]["value"]
         .clone();
+    context["key_context_id"] = json!(format!("key-context-{i}"));
     context["native_codec_version"] = json!("tfhe-rs-1.8.1");
     context["parameters"]["parameter_set_digest"] = json!(kryvola_plan::PARAMETERS);
     context["evaluation_key_blob_digest"] = json!(digest("blob/v1", encrypted.evaluation_key()));
@@ -32,6 +37,11 @@ fn prepare(encrypted: Encrypted) -> Prepared {
         "../../../spec/generated/fixtures/control.json"
     ))["Operation"]
         .clone();
+    op["logical_job_id"] = json!(format!("job-{i}"));
+    op["disclosure_identity"]["logical_job_id"] = op["logical_job_id"].clone();
+    op["operation_id"] = json!(format!("operation-{i}"));
+    op["idempotency_key"] = json!(format!("admission-{i}"));
+    op["plan_ref"]["plan_id"] = json!(format!("plan-{i}"));
     op["tenant_scope"] = json!("tenant-1");
     op["workflow_epoch"] = json!("1");
     op["deadline_unix_ms"] = json!("4102444800000");
@@ -39,10 +49,17 @@ fn prepare(encrypted: Encrypted) -> Prepared {
     op["plan_ref"]["tenant_scope"] = json!("tenant-1");
     op["disclosure_identity"]["tenant_scope"] = json!("tenant-1");
     op["key_context_ref"] = json!({"schema_version":"1","tenant_scope":"tenant-1","key_context_id":context["key_context_id"],"key_epoch":context["key_epoch"],"key_context_digest":digest("key-context/v1",context.to_string().as_bytes()),"immutable_version":"v1"});
-    encrypted.prepare(&model, context, op).unwrap()
+    (
+        encrypted.prepare(&model, context.clone(), op).unwrap(),
+        context,
+    )
 }
 
 fn approve(p: &Prepared, key: &Ed25519KeyPair) -> Vec<u8> {
+    sign_for(p, key, "COMPUTE", "1")
+}
+
+fn sign_for(p: &Prepared, key: &Ed25519KeyPair, purpose: &str, session: &str) -> Vec<u8> {
     let request: Value = serde_json::from_slice(&p.approval_request()).unwrap();
     let plan = &request["plan"];
     let corpus: Value = serde_json::from_str(include_str!(
@@ -61,7 +78,11 @@ fn approve(p: &Prepared, key: &Ed25519KeyPair) -> Vec<u8> {
     }
     a["plan_digest"] = request["operation"]["plan_ref"]["plan_digest"].clone();
     a["subject_digest"] = a["plan_digest"].clone();
-    a["purpose"] = json!("COMPUTE");
+    a["purpose"] = json!(purpose);
+    a["session_epoch"] = json!(session);
+    for field in ["logical_job_id", "operation_id"] {
+        a[field] = request["operation"][field].clone();
+    }
     a["subject_kind"] = json!("plan");
     a["expires_unix_ms"] = request["operation"]["deadline_unix_ms"].clone();
     let mut h = corpus["objects"][0]["envelope"].clone();
@@ -191,3 +212,33 @@ fn exercise(encrypted: Encrypted) {
     assert_eq!(count, 1);
     println!("operation-1 recovered, one pending operation");
 }
+
+#[test]
+fn serial_requests_have_distinct_approved_identities() {
+    let signer = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+    let mut identities = std::collections::BTreeSet::new();
+    for i in [1, 2] {
+        let (p, context) = serial(
+            Encrypted {
+                evaluation: vec![i; 128],
+                ciphertext: vec![3; 40],
+            },
+            i,
+        );
+        let wire = sign_for(&p, &signer, "COMPUTE", "0");
+        p.authorize(&wire, signer.public_key().as_ref()).unwrap();
+        let other = sign_for(&p, &signer, "RELEASE", "0");
+        let a: Value = serde_json::from_slice(&other).unwrap();
+        for field in ["logical_job_id", "operation_id", "key_context_digest"] {
+            assert!(identities.insert(a["approval"][field].clone().to_string()));
+        }
+        assert_eq!(
+            a["approval"]["key_context_digest"],
+            digest("key-context/v1", context.to_string().as_bytes())
+        );
+        assert!(p.authorize(&other, signer.public_key().as_ref()).is_err());
+    }
+}
+
+#[path = "serial.rs"]
+mod installed;

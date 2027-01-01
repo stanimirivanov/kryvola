@@ -116,6 +116,26 @@ jobs:
           export KRYVOLA_OWNER_TEST="$PROBE_ROOT/owner/kryvola-owner"
           export KRYVOLA_SDK_TEST="$PROBE_ROOT/owner/kryvola-sdk"
           timeout 300 cargo test --locked --profile owner -p kryvola-owner --test authorized -- --ignored --exact owner_reconnect --nocapture
+      - name: Require two installed requests through one coordinator
+        env:
+          KRYVOLA_DISPOSABLE_PAIR: '1'
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(id -un)" = runner
+          rule=/etc/polkit-1/rules.d/49-kryvola-pair.rules
+          sudo test ! -e "$rule"
+          trap 'sudo unlink "$rule"' EXIT
+          sudo install -m 0644 /dev/stdin "$rule" <<'RULE'
+          polkit.addRule(function(action, subject) {
+            if (subject.user === "runner" &&
+                action.id === "org.freedesktop.systemd1.manage-units" &&
+                /^kryvola-worker@[0-9a-f]{32}\.service$/.test(action.lookup("unit")) &&
+                /^(start|stop)$/.test(action.lookup("verb"))) {
+              return polkit.Result.YES;
+            }
+          });
+          RULE
+          timeout 420 cargo test --locked --profile owner -p kryvola-sdk --lib installed_pair -- --ignored --nocapture
       - name: Record installed run time
         if: always() && env.PROBE_START != ''
         run: echo "run_seconds=$(( $(date +%s) - PROBE_START ))" >> "$GITHUB_STEP_SUMMARY"
