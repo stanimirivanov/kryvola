@@ -229,3 +229,6 @@ mod tests;
 
 #[path = "workflow.rs"]
 pub(crate) mod workflow;
+
+#[path = "control.rs"]
+pub(crate) mod control;

@@ -1,0 +1,101 @@
+use super::*;
+use crate::{
+    admission::tests::admitted,
+    attempt::workflow,
+    peer::{Role, Scope},
+    pending::Scanner,
+};
+use std::{net::Shutdown, time::Instant};
+
+fn setup() -> (tempfile::TempDir, Database, Grants) {
+    let (root, mut db) = admitted();
+    db.write(workflow::initialize).unwrap();
+    (root, db, Grants::default())
+}
+fn issue(g: &mut Grants, action: Action, workflow: u64) -> [u8; 32] {
+    g.issue(
+        Scope {
+            action,
+            tenant: "tenant-1".into(),
+            operation: "operation-1".into(),
+            workflow,
+        },
+        clock().unwrap() + 10000,
+    )
+    .unwrap()
+}
+fn call(db: &mut Database, g: &mut Grants, role: Role, code: u8, token: &[u8]) -> Value {
+    let (peer, mut client) = Peer::fixture(role);
+    client.write_all(&[code]).unwrap();
+    client.write_all(token).unwrap();
+    client.shutdown(Shutdown::Write).unwrap();
+    serve_control(db, g, peer).unwrap();
+    serde_json::from_reader(client).unwrap()
+}
+
+#[test]
+fn cancel_after_claim_survives_lost_reply_and_reopen() {
+    let (root, mut db, mut g) = setup();
+    let status = issue(&mut g, Action::Status, 0);
+    let response = call(&mut db, &mut g, Role::Owner, 1, &status);
+    assert_eq!(response["state"], "PENDING");
+    assert_eq!(response["response"]["public_status"], Value::Null);
+    Scanner::default()
+        .poll(&mut db, Instant::now(), || Some(1))
+        .unwrap();
+    let token = issue(&mut g, Action::Cancel, 0);
+    let (peer, mut socket) = Peer::fixture(Role::Owner);
+    socket.write_all(&[2]).unwrap();
+    socket.write_all(&token).unwrap();
+    drop(socket);
+    assert!(serve_control(&mut db, &mut g, peer).is_err());
+    drop(db);
+    let mut db = Database::open(root.path()).unwrap();
+    let mut g = Grants::default();
+    let token = issue(&mut g, Action::Cancel, 0);
+    let cancelled = call(&mut db, &mut g, Role::Owner, 2, &token);
+    assert_eq!(cancelled["fence"], "1");
+    assert_eq!(cancelled["outcome"], "CANCELLED");
+    let status = issue(&mut g, Action::Status, 0);
+    let response = call(&mut db, &mut g, Role::Owner, 1, &status);
+    assert_eq!(response["response"]["public_status"], "CANCELLED");
+    assert!(!response.to_string().contains("approval_digest"));
+}
+
+#[test]
+fn admin_fence_is_distinct_scoped_and_one_use() {
+    let (root, mut db, mut g) = setup();
+    let token = issue(&mut g, Action::Recover, 0);
+    for (role, code) in [(Role::Worker, 3), (Role::Owner, 3), (Role::Admin, 2)] {
+        assert_eq!(
+            call(&mut db, &mut g, role, code, &token)["code"],
+            "FORBIDDEN"
+        );
+    }
+    for n in [0, 31, 33] {
+        assert_eq!(
+            call(&mut db, &mut g, Role::Admin, 3, &vec![0; n])["code"],
+            "INVALID_REQUEST"
+        );
+    }
+    let wrong = issue(&mut g, Action::Recover, 1);
+    assert_eq!(
+        call(&mut db, &mut g, Role::Admin, 3, &wrong)["code"],
+        "FORBIDDEN"
+    );
+    let response = call(&mut db, &mut g, Role::Admin, 3, &token);
+    assert_eq!(response["successor_epoch"], "1");
+    assert_eq!(response["fence"], "1");
+    assert_eq!(
+        call(&mut db, &mut g, Role::Admin, 3, &token)["code"],
+        "FORBIDDEN"
+    );
+    let mut db = Database::open(root.path()).unwrap();
+    let token = issue(&mut g, Action::Recover, 0);
+    assert_eq!(call(&mut db, &mut g, Role::Admin, 3, &token), response);
+    let status = issue(&mut g, Action::Status, 0);
+    assert_eq!(
+        call(&mut db, &mut g, Role::Owner, 1, &status)["state"],
+        "RECOVERY_FENCED"
+    );
+}

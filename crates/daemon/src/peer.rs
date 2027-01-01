@@ -210,6 +210,9 @@ pub(crate) fn clock() -> Option<u64> {
 }
 
 impl Grants {
+    pub(crate) fn scope(&self, token: &[u8; 32]) -> Option<Scope> {
+        Some(self.entries.get(&blake3::hash(token))?.0.clone())
+    }
     fn observe(&mut self, now: u64) -> bool {
         if now < self.high_water {
             return false;
