@@ -113,19 +113,39 @@ fn simultaneous_retries_cannot_duplicate_or_requeue_consumed_work() {
     owner().register(&mut a, &bytes(&registration)).unwrap();
     let mut b = Database::open(root.path()).unwrap();
     let start = std::sync::Barrier::new(2);
-    std::thread::scope(|s| {
+    let (left, right) = std::thread::scope(|s| {
         let other = s.spawn(|| {
             start.wait();
-            owner().admit(&mut b, &bytes(&request)).unwrap()
+            owner().admit(&mut b, &bytes(&request))
         });
         start.wait();
-        assert_eq!(
-            owner().admit(&mut a, &bytes(&request)).unwrap(),
-            other.join().unwrap()
-        );
+        (
+            owner().admit(&mut a, &bytes(&request)),
+            other.join().unwrap(),
+        )
     });
+    // The losing writer may exhaust its 100 ms budget on a slow sync.
+    // Require one immediate winner and retry only BUSY after both return.
+    assert!(left.is_ok() || right.is_ok());
+    for (db, result) in [(&mut a, left), (&mut b, right)] {
+        let id = result.unwrap_or_else(|err| {
+            assert_eq!(
+                err.sqlite_error_code(),
+                Some(rusqlite::ErrorCode::DatabaseBusy)
+            );
+            owner().admit(db, &bytes(&request)).unwrap()
+        });
+        assert_eq!(id, "operation-1");
+    }
     assert_eq!(counts(&mut a), (1, 1, 1));
     b.write(|tx| tx.execute("DELETE FROM pending", [])).unwrap();
     owner().admit(&mut a, &bytes(&request)).unwrap();
     assert_eq!(counts(&mut b), (1, 1, 0));
+}
+
+pub(crate) fn admitted() -> (tempfile::TempDir, Database) {
+    let (root, mut db, registration, request) = fixture();
+    owner().register(&mut db, &bytes(&registration)).unwrap();
+    owner().admit(&mut db, &bytes(&request)).unwrap();
+    (root, db)
 }

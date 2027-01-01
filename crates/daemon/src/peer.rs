@@ -158,7 +158,7 @@ pub struct Scope {
     pub action: Action,
 }
 
-fn identifier(value: &str) -> bool {
+pub(crate) fn identifier(value: &str) -> bool {
     value.len() <= 128
         && value
             .as_bytes()
