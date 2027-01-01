@@ -129,11 +129,17 @@ pub struct Staged<'a> {
 
 impl<'a> Upload<'a> {
     /// One half-closed socket per chunk. An error consumes the whole upload.
-    pub fn chunk(
+    pub fn chunk(self, length: u64, expected: [u8; 32], body: UnixStream) -> io::Result<Self> {
+        self.checked_chunk(length, expected, body, true, || Ok(IO_TIMEOUT))
+    }
+
+    pub(crate) fn checked_chunk(
         mut self,
         length: u64,
         expected: [u8; 32],
         mut body: UnixStream,
+        last: bool,
+        mut check: impl FnMut() -> io::Result<Duration>,
     ) -> io::Result<Self> {
         if self.lengths.len() as u64 >= MAX_CHUNKS
             || !(1..=MAX_CHUNK).contains(&length)
@@ -149,13 +155,16 @@ impl<'a> Upload<'a> {
         let mut buf = [0; 65536];
         let mut left = length as usize;
         loop {
-            let remaining = deadline.saturating_duration_since(Instant::now());
+            let remaining = deadline
+                .saturating_duration_since(Instant::now())
+                .min(check()?);
             if remaining.is_zero() {
                 return Err(io::ErrorKind::TimedOut.into());
             }
             body.set_read_timeout(Some(remaining))?;
             let limit = left.clamp(1, buf.len());
             let n = body.read(&mut buf[..limit])?;
+            check()?;
             if n == 0 {
                 break;
             }
@@ -165,6 +174,9 @@ impl<'a> Upload<'a> {
             hash.update(&buf[..n]);
             self.file.write_all(&buf[..n])?;
             left -= n;
+            if !last && left == 0 {
+                break;
+            }
         }
         if Instant::now() >= deadline || left != 0 || hash.finalize().as_bytes() != &expected {
             return Err(invalid());

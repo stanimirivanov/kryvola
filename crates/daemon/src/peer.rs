@@ -51,6 +51,11 @@ pub struct Peer {
 }
 
 impl Peer {
+    #[cfg(test)]
+    pub(crate) fn fixture(role: Role) -> (Self, UnixStream) {
+        let (stream, remote) = UnixStream::pair().unwrap();
+        (Self { role, stream }, remote)
+    }
     pub fn stream(&self) -> &UnixStream {
         &self.stream
     }
@@ -195,7 +200,7 @@ pub struct Grants {
     high_water: u64,
 }
 
-fn clock() -> Option<u64> {
+pub(crate) fn clock() -> Option<u64> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()?
@@ -243,6 +248,11 @@ impl Grants {
     /// Call with the actual operation and current fence before any effect.
     pub fn redeem(&mut self, peer: &Peer, token: &[u8; 32], scope: &Scope) -> bool {
         clock().is_some_and(|now| self.redeem_at(peer.role, token, scope, now))
+    }
+
+    pub(crate) fn consume(&mut self, peer: &Peer, token: &[u8; 32], scope: &Scope) -> Option<u64> {
+        let expiry = self.entries.get(&blake3::hash(token))?.1;
+        self.redeem(peer, token, scope).then_some(expiry)
     }
 
     fn redeem_at(&mut self, role: Role, token: &[u8; 32], scope: &Scope, now: u64) -> bool {
