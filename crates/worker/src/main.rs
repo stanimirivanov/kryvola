@@ -1,5 +1,6 @@
-//! Inert local development worker. No request is accepted until the process
+//! Isolated local development worker. No request is accepted until the process
 //! observes the intended namespace, resources and coordinator identity.
+mod native;
 use rustix::{
     net::{AddressFamily, SocketType, socket, sockopt},
     process::{Resource, geteuid, getrlimit},
@@ -201,7 +202,11 @@ fn run() -> io::Result<()> {
     stream.write_all(b"WORKER_ISOLATED\n")?;
     let mut reply = [0; 2];
     stream.read_exact(&mut reply)?;
-    require(&reply == b"OK")
+    match &reply {
+        b"OK" => Ok(()),
+        b"V1" => native::execute(&mut stream),
+        _ => require(false),
+    }
 }
 
 fn main() -> ExitCode {
@@ -212,7 +217,12 @@ fn main() -> ExitCode {
     if check_files(&mut code).is_err() {
         return ExitCode::from(code);
     }
-    if run().is_err() {
+    let result = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => run(),
+        [arg] if arg == "--evaluate" => native::child(),
+        _ => require(false),
+    };
+    if result.is_err() {
         return ExitCode::from(22);
     }
     ExitCode::SUCCESS
