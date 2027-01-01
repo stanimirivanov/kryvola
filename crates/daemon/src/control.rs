@@ -49,10 +49,16 @@ impl Operation<'_> {
             Some("CANCELLED") => "CANCELLED",
             _ => status.state.as_str(),
         };
-        Ok(
-            json!({"schema_version":"1","state":state,"response":response,
-            "waiting_attempt":status.waiting_attempt.map(|n|n.to_string())}),
-        )
+        let body = json!({"schema_version":"1","state":state,"response":response,
+            "waiting_attempt":status.waiting_attempt.map(|n|n.to_string())});
+        #[cfg(feature = "status-probe")]
+        let body = {
+            let mut probe = body;
+            probe["status_probe"] = json!({"revision":option_env!("KRYVOLA_STATUS_REVISION"),
+                "operation":self.id,"phase":state});
+            probe
+        };
+        Ok(body)
     }
 }
 

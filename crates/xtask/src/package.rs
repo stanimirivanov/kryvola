@@ -80,7 +80,18 @@ fn uid(value: &str) -> io::Result<()> {
             .is_ok_and(|n| n != 0 && n != u32::MAX && n.to_string() == value),
     )
 }
-fn manifest(root: &Path, revision: &str, compiler: &str, daemon: &str) -> io::Result<Vec<u8>> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Local,
+    Probe,
+}
+fn manifest(
+    kind: Kind,
+    root: &Path,
+    revision: &str,
+    compiler: &str,
+    daemon: &str,
+) -> io::Result<Vec<u8>> {
     uid(daemon)?;
     require(
         revision.len() == 40
@@ -106,13 +117,23 @@ fn manifest(root: &Path, revision: &str, compiler: &str, daemon: &str) -> io::Re
             .len()
             == BINARIES.len(),
     )?;
+    let schema = match kind {
+        Kind::Local => "local-candidate-v1",
+        Kind::Probe => "test-only-status-probe-v1",
+    };
     Ok(serde_json::to_vec(
-        &json!({"schema":"local-candidate-v1","revision":revision,"compiler":compiler,
+        &json!({"schema":schema,"revision":revision,"compiler":compiler,
         "daemon_uid":daemon,"profile":"owner","target":TARGET,"files":hashes,"production":false,"distribution":false}),
     )?)
 }
-fn seal(root: &Path, revision: &str, compiler: &str, daemon: &str) -> io::Result<String> {
-    let bytes = manifest(root, revision, compiler, daemon)?;
+fn seal(
+    kind: Kind,
+    root: &Path,
+    revision: &str,
+    compiler: &str,
+    daemon: &str,
+) -> io::Result<String> {
+    let bytes = manifest(kind, root, revision, compiler, daemon)?;
     install(&root.join(MANIFEST), &bytes, 0o444)?;
     Ok(sha(&bytes))
 }
@@ -138,6 +159,9 @@ fn exact(root: &Path, prefix: &str) -> io::Result<()> {
     require(expected.len() == seen.len())
 }
 pub(super) fn verify(root: &Path, pin: &str) -> io::Result<()> {
+    verify_as(root, pin, Kind::Local)
+}
+pub(super) fn verify_as(root: &Path, pin: &str, kind: Kind) -> io::Result<()> {
     exact(root, "")?;
     for dir in ["owner", "daemon", "worker", "units", "contracts"] {
         exact(&root.join(dir), &format!("{dir}/"))?;
@@ -152,6 +176,7 @@ pub(super) fn verify(root: &Path, pin: &str) -> io::Result<()> {
     require(
         bytes
             == manifest(
+                kind,
                 root,
                 text("revision")?,
                 text("compiler")?,
@@ -199,7 +224,7 @@ fn pinned_cargo(rustc: &Path) -> Command {
         .env_remove("RUSTC_WORKSPACE_WRAPPER");
     cargo
 }
-pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
+pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
     uid(daemon)?;
     real(root)?;
     require(!root.try_exists()?)?;
@@ -252,6 +277,11 @@ pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
             .env_remove("CARGO_ENCODED_RUSTFLAGS")
             .env_remove("RUSTFLAGS");
         let mut out = scratch.0.clone();
+        if kind == Kind::Probe && matches!(name, "kryvola-daemon" | "kryvola-sdk") {
+            cargo
+                .args(["--features", "status-probe"])
+                .env("KRYVOLA_STATUS_REVISION", &revision);
+        }
         if name == "kryvola-worker" {
             cargo
                 .args(["--target", TARGET])
@@ -285,8 +315,8 @@ pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
         0o444,
     )?;
     require(source()? == revision)?;
-    let pin = seal(&stage, &revision, &compiler, daemon)?;
-    verify(&stage, &pin)?;
+    let pin = seal(kind, &stage, &revision, &compiler, daemon)?;
+    verify_as(&stage, &pin, kind)?;
     fs::rename(&stage, root)?;
     println!("{pin}");
     Ok(())
@@ -326,8 +356,9 @@ mod tests {
             };
             install(&dest, bytes, mode(path)).unwrap();
         }
-        let pin = seal(&dir, &"a".repeat(40), "rustc 1.98.1", "1000").unwrap();
+        let pin = seal(Kind::Local, &dir, &"a".repeat(40), "rustc 1.98.1", "1000").unwrap();
         verify(&dir, &pin).unwrap();
+        assert!(verify_as(&dir, &pin, Kind::Probe).is_err());
         assert!(verify(&dir, &"0".repeat(64)).is_err());
 
         let owner = dir.join("owner/kryvola-owner");
@@ -358,4 +389,28 @@ mod tests {
         assert!(verify(&dir, &pin).is_err());
         fs::remove_dir_all(dir).unwrap();
     }
+}
+
+#[test]
+fn reject_stale_consumer_and_ignored_field() {
+    let rev = "a".repeat(40);
+    assert!(observed("CANCELLED\n", &rev).is_err());
+    assert!(observed(&format!("operation-1 CANCELLED {}\n", "b".repeat(40)), &rev).is_err());
+    assert!(observed(&format!("operation-1 CANCELLED {rev}\n"), &rev).is_ok());
+}
+
+fn observed(line: &str, rev: &str) -> io::Result<()> {
+    require(
+        rev.len() == 40
+            && rev.bytes().all(|b| b.is_ascii_hexdigit())
+            && line == format!("operation-1 CANCELLED {rev}\n"),
+    )
+}
+pub(super) fn observation(revision: &str) -> io::Result<()> {
+    use std::io::Read;
+    let mut line = String::new();
+    io::stdin().take(128).read_to_string(&mut line)?;
+    observed(&line, revision)?;
+    print!("{line}");
+    Ok(())
 }

@@ -93,7 +93,19 @@ impl Client {
     pub fn status(&self, h: &Handle) -> Result<State> {
         self.observe(h, Instant::now() + LIMIT)
     }
+    #[cfg(feature = "status-probe")]
+    pub fn status_probe(&self, h: &Handle) -> Result<String> {
+        let (_, body) = self.status_body(h, Instant::now() + LIMIT)?;
+        projection(
+            &body,
+            h,
+            option_env!("KRYVOLA_STATUS_REVISION").ok_or(InvalidRequest)?,
+        )
+    }
     fn observe(&self, h: &Handle, end: Instant) -> Result<State> {
+        Ok(self.status_body(h, end)?.0)
+    }
+    fn status_body(&self, h: &Handle, end: Instant) -> Result<(State, Value)> {
         let raw = self.control(h, 1, end)?;
         let body: Value = serde_json::from_slice(&raw).map_err(|_| InvalidRequest)?;
         if body.to_string().as_bytes() != raw || body["schema_version"] != "1" {
@@ -107,7 +119,7 @@ impl Client {
         {
             return Err(InvalidRequest);
         }
-        match (body["state"].as_str(), r["public_status"].as_str()) {
+        let state = match (body["state"].as_str(), r["public_status"].as_str()) {
             (Some("RELEASED"), Some("RELEASED")) => Ok(State::Released),
             (Some("RECOVERY_FENCED"), Some("CANCELLED")) => Ok(State::RecoveryFenced),
             (Some("CANCELLED"), Some("CANCELLED")) => Ok(State::Cancelled),
@@ -121,7 +133,8 @@ impl Client {
                 Some("COMPUTE_SELECTED"),
             ) => Ok(State::ComputeSelected),
             _ => Err(InvalidRequest),
-        }
+        }?;
+        Ok((state, body))
     }
     /// None means the local wait elapsed. It never mutates the operation.
     pub fn wait(&self, h: &Handle, timeout: Duration) -> Result<Option<State>> {
@@ -154,4 +167,37 @@ impl Client {
             .filter(|n| *n > 0)
             .ok_or(InvalidRequest)
     }
+}
+
+#[test]
+fn installed_projection_requires_the_received_revision_and_operation() {
+    let h = Handle {
+        operation_id: "job".into(),
+        tenant_scope: "tenant".into(),
+        workflow_epoch: 0,
+    };
+    let rev = "a".repeat(40);
+    let value = serde_json::json!({"status_probe":{"revision":rev,"operation":"job","phase":"CANCELLED"},"state":"CANCELLED"});
+    assert_eq!(
+        projection(&value, &h, &rev),
+        Ok(format!("job CANCELLED {rev}"))
+    );
+    assert!(projection(&value, &h, &"b".repeat(40)).is_err());
+    let mut broken = value.clone();
+    broken["status_probe"]["operation"] = "other".into();
+    assert!(projection(&broken, &h, &rev).is_err());
+    broken["status_probe"] = Value::Null;
+    assert!(projection(&broken, &h, &rev).is_err());
+}
+
+#[cfg(any(test, feature = "status-probe"))]
+fn projection(body: &Value, h: &Handle, rev: &str) -> Result<String> {
+    let v = &body["status_probe"];
+    let phase = v["phase"].as_str().ok_or(InvalidRequest)?;
+    let op = v["operation"].as_str().ok_or(InvalidRequest)?;
+    let seen = v["revision"].as_str().ok_or(InvalidRequest)?;
+    if op != h.operation_id || body["state"] != phase || seen != rev || rev.len() != 40 {
+        return Err(InvalidRequest);
+    }
+    Ok(format!("{op} {phase} {seen}"))
 }
