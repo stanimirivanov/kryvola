@@ -83,16 +83,50 @@ static RELEASE: LazyLock<Result<Oracle, Error>> = LazyLock::new(|| {
     )
 });
 
+impl Table {
+    fn edge(&self, at: usize, action: &str, outcome: Option<&str>) -> Result<usize, Error> {
+        let mut edges = self.nodes[at]
+            .edges
+            .iter()
+            .filter(|[a, _, _]| self.actions.get(*a).is_some_and(|s| s == action));
+        let Some([_, o, next]) = edges.next() else {
+            return Err(Error::Transition);
+        };
+        if edges.next().is_some() || *next >= self.nodes.len() {
+            return Err(Error::Transition);
+        }
+        if outcome != Some(self.outcomes.get(*o).ok_or(Error::Transition)?.as_str()) {
+            return Err(Error::Outcome);
+        }
+        Ok(*next)
+    }
+}
 impl Model {
-    /// Supply action names from the execution driver, independently of
-    /// the submitted trace. A valid prefix does not prove a complete run.
-    pub fn check(self, trace: &Value, executed: &[&str]) -> Result<(), Error> {
-        let oracle = match self {
+    /// Compare observable action/outcome pairs only. The driver separately
+    /// checks durable local state where the abstract topology differs.
+    pub fn check_events(self, events: &[(&str, &str)]) -> Result<(), Error> {
+        if !(1..=10000).contains(&events.len()) {
+            return Err(Error::Format);
+        }
+        let table = &self.oracle()?.table;
+        let mut at = table.initial;
+        for (action, outcome) in events {
+            at = table.edge(at, action, Some(outcome))?;
+        }
+        Ok(())
+    }
+    fn oracle(self) -> Result<&'static Oracle, Error> {
+        match self {
             Self::Attempts => &*ATTEMPTS,
             Self::Release => &*RELEASE,
         }
         .as_ref()
-        .map_err(|_| Error::Binding)?;
+        .map_err(|_| Error::Binding)
+    }
+    /// Supply action names from the execution driver, independently of
+    /// the submitted trace. A valid prefix does not prove a complete run.
+    pub fn check(self, trace: &Value, executed: &[&str]) -> Result<(), Error> {
+        let oracle = self.oracle()?;
         let t = &oracle.table;
         if trace["model"] != t.model
             || trace["format"] != "kryvola-state-trace-v1"
@@ -115,25 +149,11 @@ impl Model {
             if step["action"] != *action {
                 return Err(Error::Execution);
             }
-            let mut matching = t.nodes[at]
-                .edges
-                .iter()
-                .filter(|[a, _, _]| t.actions.get(*a).is_some_and(|s| s == action));
-            let Some([_, outcome, next]) = matching.next() else {
-                return Err(Error::Transition);
-            };
-            if matching.next().is_some() {
-                return Err(Error::Transition);
-            }
-            if step["outcome"].as_str()
-                != Some(t.outcomes.get(*outcome).ok_or(Error::Transition)?.as_str())
-            {
-                return Err(Error::Outcome);
-            }
-            if step["state"] != t.nodes.get(*next).ok_or(Error::Transition)?.state {
+            let next = t.edge(at, action, step["outcome"].as_str())?;
+            if step["state"] != t.nodes.get(next).ok_or(Error::Transition)?.state {
                 return Err(Error::State);
             }
-            at = *next;
+            at = next;
         }
         Ok(())
     }
@@ -179,4 +199,16 @@ mod tests {
             assert_eq!(total, edges);
         }
     }
+}
+
+#[test]
+fn cancel_ack_cannot_precede_commit() {
+    let request = ("cancel-request", "CANCEL_PENDING");
+    let commit = ("cancel-commit", "CANCEL_COMMITTED");
+    let ack = ("cancel-ack", "CANCELLED");
+    Model::Release
+        .check_events(&[request, commit, ack])
+        .unwrap();
+    assert!(Model::Release.check_events(&[request, ack]).is_err());
+    assert!(Model::Release.check_events(&[]).is_err());
 }
