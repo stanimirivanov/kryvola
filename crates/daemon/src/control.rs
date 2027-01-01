@@ -139,3 +139,72 @@ pub fn serve_control(db: &mut Database, g: &mut Grants, peer: Peer) -> io::Resul
 #[cfg(test)]
 #[path = "../tests/control/mod.rs"]
 mod tests;
+
+/// Resolve a control grant for one authenticated connection. The launcher
+/// binds its owner account to one tenant and principal. No tenant, role or
+/// signer is accepted from a remote request.
+pub fn serve_local(db: &mut Database, peer: Peer, tenant: &str, owner: &str) -> io::Result<()> {
+    use crate::peer::{Role, Scope, identifier};
+    let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+    let mut stream = peer.stream();
+    let mut header = [0; 2];
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut read = |mut buf: &mut [u8]| -> io::Result<()> {
+        while !buf.is_empty() {
+            stream.set_read_timeout(Some(
+                deadline
+                    .checked_duration_since(std::time::Instant::now())
+                    .ok_or(io::ErrorKind::TimedOut)?,
+            ))?;
+            let n = stream.read(buf)?;
+            if n == 0 {
+                return Err(denied());
+            }
+            buf = &mut buf[n..];
+        }
+        Ok(())
+    };
+    read(&mut header)?;
+    let action = match (header[0], peer.role()) {
+        (STATUS, Role::Owner) => Action::Status,
+        (CANCEL, Role::Owner) => Action::Cancel,
+        (RECOVER, Role::Admin) => Action::Recover,
+        _ => return Err(denied()),
+    };
+    let n = usize::from(header[1]);
+    if !(1..=128).contains(&n) {
+        return Err(denied());
+    }
+    let mut id = vec![0; n];
+    read(&mut id)?;
+    let operation = String::from_utf8(id).map_err(|_| denied())?;
+    if !identifier(&operation) {
+        return Err(denied());
+    }
+    let mut epoch = [0; 8];
+    read(&mut epoch)?;
+    let workflow = u64::from_le_bytes(epoch);
+    db.write(|tx| {
+        tx.query_row(
+            "SELECT 1 FROM operations WHERE tenant=?1 AND operation_id=?2 AND principal=?3
+          AND json_extract(CAST(intent AS TEXT),'$.operation.workflow_epoch')=?4",
+            [tenant, &operation, owner, &workflow.to_string()],
+            |_| Ok(()),
+        )
+    })
+    .map_err(|_| denied())?;
+    let mut grants = Grants::default();
+    let token = grants
+        .issue(
+            Scope {
+                tenant: tenant.to_owned(),
+                operation,
+                workflow,
+                action,
+            },
+            clock().ok_or_else(denied)?.saturating_add(5000),
+        )
+        .ok_or_else(denied)?;
+    stream.write_all(&token)?;
+    serve_control(db, &mut grants, peer)
+}

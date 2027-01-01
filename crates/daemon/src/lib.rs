@@ -11,5 +11,5 @@ mod pending;
 
 mod supervisor;
 
-pub use attempt::control::serve_control;
+pub use attempt::control::{serve_control, serve_local};
 pub mod runner;
