@@ -26,7 +26,7 @@ pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
 }
 
 // Supplied by trusted local authorization, never decoded from the request.
-pub(crate) struct Principal<'a> {
+pub struct Principal<'a> {
     pub tenant: &'a str,
     pub identity: &'a str,
 }
@@ -57,7 +57,7 @@ impl Principal<'_> {
         })
     }
 
-    pub fn admit(&self, db: &mut Database, bytes: &[u8]) -> Result<String> {
+    pub(crate) fn admit(&self, db: &mut Database, bytes: &[u8]) -> Result<String> {
         let body = kryvola_protocol::admission_intent(bytes).map_err(|_| Error::InvalidQuery)?;
         let op = &body["operation"];
         let disclosure = &op["disclosure_identity"];
