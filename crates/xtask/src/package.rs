@@ -188,12 +188,25 @@ fn layout(root: &Path) -> io::Result<()> {
     }
     Ok(())
 }
+// Dependencies compile outside the checkout, where rustup would otherwise
+// fall back to the host default instead of rust-toolchain.toml.
+fn pinned_cargo(rustc: &Path) -> Command {
+    let mut cargo = Command::new(env!("CARGO"));
+    cargo
+        .env("RUSTUP_TOOLCHAIN", "1.98.1")
+        .env("RUSTC", rustc)
+        .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTC_WORKSPACE_WRAPPER");
+    cargo
+}
 pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
     uid(daemon)?;
     real(root)?;
     require(!root.try_exists()?)?;
     let revision = source()?;
-    let compiler = output(Command::new("rustc").arg("-Vv"))?;
+    let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
+    let rustc = Path::new(&sysroot).join("bin/rustc");
+    let compiler = output(Command::new(&rustc).arg("-Vv"))?;
     require(
         compiler
             .lines()
@@ -206,6 +219,8 @@ pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
             Command::new(&exe)
                 .arg(check)
                 .env("CARGO_NET_OFFLINE", "true")
+                .env("RUSTUP_TOOLCHAIN", "1.98.1")
+                .env("RUSTC", &rustc)
                 .stdout(Stdio::null())
                 .status()?
                 .success(),
@@ -220,7 +235,7 @@ pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
     let stage = scratch.0.join("install");
     layout(&stage)?;
     for (name, dest) in BINARIES {
-        let mut cargo = Command::new(env!("CARGO"));
+        let mut cargo = pinned_cargo(&rustc);
         cargo
             .args([
                 "build",
@@ -281,6 +296,21 @@ pub(super) fn build(root: &Path, daemon: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn pinned_subprocess_toolchain() {
+        let cmd = pinned_cargo(Path::new("/toolchain/bin/rustc"));
+        let env: BTreeMap<_, _> = cmd.get_envs().collect();
+        for (name, value) in [
+            ("RUSTUP_TOOLCHAIN", "1.98.1"),
+            ("RUSTC", "/toolchain/bin/rustc"),
+        ] {
+            assert_eq!(
+                env[std::ffi::OsStr::new(name)],
+                Some(std::ffi::OsStr::new(value))
+            );
+        }
+    }
 
     #[test]
     fn exact_installed_inventory() {
