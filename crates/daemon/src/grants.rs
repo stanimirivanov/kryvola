@@ -12,6 +12,9 @@ use std::{
     time::Duration,
 };
 
+#[path = "receipt.rs"]
+pub(crate) mod receipt;
+
 pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
     attempt::initialize(tx)?;
     tx.execute_batch(
@@ -23,6 +26,10 @@ pub(crate) fn initialize(tx: &Transaction<'_>) -> Result<()> {
  FOREIGN KEY(tenant,operation_id) REFERENCES attempts
  ) STRICT;
  CREATE INDEX IF NOT EXISTS output_digest ON executions(digest);
+ CREATE TABLE IF NOT EXISTS receipts(
+ execution TEXT PRIMARY KEY REFERENCES executions(execution),
+ digest TEXT UNIQUE NOT NULL, wire BLOB NOT NULL
+ ) STRICT;
  CREATE TRIGGER IF NOT EXISTS private_outputs BEFORE INSERT ON inputs
  WHEN EXISTS(SELECT 1 FROM executions WHERE digest=NEW.digest)
  BEGIN SELECT RAISE(ABORT,'output namespace'); END;",

@@ -165,3 +165,5 @@ fn substituted_context_cannot_publish() {
     );
     assert!(!dir.path().join(manifest_id(&bad)).exists());
 }
+
+mod receipt;
