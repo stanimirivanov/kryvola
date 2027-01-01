@@ -112,34 +112,52 @@ impl Operation<'_> {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn status(&self, db: &mut Database) -> Result<Status> {
-        db.write(|tx| {
-            let s = self.snapshot(tx)?;
-            let result = if self.disclosed(tx)? {
-                Some("RELEASED")
-            } else if self.blocked(tx)? {
-                Some("CANCELLED")
-            } else if self.selected(tx)?.is_some() {
-                Some("COMPUTE_SELECTED")
-            } else if matches!(s.state.as_str(), "EXPIRED" | "PARKED") {
-                Some("EXPIRED")
-            } else {
-                None
-            };
-            let waiting_attempt = if s.state == "PARKED" && result == Some("EXPIRED") {
-                Some(tx.query_row(
-                    "SELECT epoch FROM attempts WHERE tenant=?1 AND operation_id=?2",
-                    self.key(),
-                    super::counter,
-                )?)
-            } else {
-                None
-            };
-            Ok(Status {
-                state: s.state,
-                result,
-                waiting_attempt,
-            })
+        db.write(|tx| self.read_status(tx))
+    }
+
+    pub(super) fn read_status(&self, tx: &Transaction<'_>) -> Result<Status> {
+        let state = match self.snapshot(tx) {
+            Ok(snapshot) => snapshot.state,
+            Err(Error::QueryReturnedNoRows) => {
+                self.deadline(tx)?;
+                if self.blocked(tx)? {
+                    "CANCELLED".to_owned()
+                } else {
+                    tx.query_row(
+                        "SELECT 'PENDING' FROM pending WHERE tenant=?1 AND operation_id=?2",
+                        self.key(),
+                        |r| r.get(0),
+                    )?
+                }
+            }
+            Err(e) => return Err(e),
+        };
+        let result = if self.disclosed(tx)? {
+            Some("RELEASED")
+        } else if self.blocked(tx)? {
+            Some("CANCELLED")
+        } else if self.selected(tx)?.is_some() {
+            Some("COMPUTE_SELECTED")
+        } else if matches!(state.as_str(), "EXPIRED" | "PARKED") {
+            Some("EXPIRED")
+        } else {
+            None
+        };
+        let waiting_attempt = if state == "PARKED" && result == Some("EXPIRED") {
+            Some(tx.query_row(
+                "SELECT epoch FROM attempts WHERE tenant=?1 AND operation_id=?2",
+                self.key(),
+                super::counter,
+            )?)
+        } else {
+            None
+        };
+        Ok(Status {
+            state,
+            result,
+            waiting_attempt,
         })
     }
 

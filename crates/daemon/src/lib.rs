@@ -22,3 +22,5 @@ mod pending;
     expect(dead_code, reason = "internal until daemon dispatch")
 )]
 mod supervisor;
+
+pub use attempt::control::serve_control;
