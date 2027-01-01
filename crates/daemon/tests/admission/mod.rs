@@ -149,3 +149,6 @@ pub(crate) fn admitted() -> (tempfile::TempDir, Database) {
     owner().admit(&mut db, &bytes(&request)).unwrap();
     (root, db)
 }
+
+#[path = "pending.rs"]
+mod pending;
