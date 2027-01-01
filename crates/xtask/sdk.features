@@ -17,7 +17,7 @@ fraction v0.17.0|num-bigint,with-bigint
 hashbrown v0.17.2|allocator-api2,default,default-hasher,equivalent,inline-more,raw-entry
 jsonschema-value v0.60.2|default,serde_json
 libc v0.2.192|default,std
-linux-raw-sys v0.12.1|auxvec,elf,errno,general,if_ether,ioctl,net,netlink,no_std,xdp
+linux-raw-sys v0.12.1|auxvec,elf,errno,general,if_ether,ioctl,net,netlink,no_std,prctl,xdp
 lock_api v0.4.14|atomic_usize,default
 memchr v2.8.4|alloc,default,std
 micromap v0.3.0|default
@@ -38,7 +38,7 @@ regex v1.13.2|default,perf,perf-backtrack,perf-cache,perf-dfa,perf-inline,perf-l
 regex-automata v0.4.19|alloc,dfa-onepass,dfa-search,hybrid,meta,nfa,nfa-backtrack,nfa-pikevm,nfa-thompson,perf,perf-inline,perf-literal,perf-literal-multisubstring,perf-literal-substring,std,syntax,unicode,unicode-age,unicode-bool,unicode-case,unicode-gencat,unicode-perl,unicode-script,unicode-segment,unicode-word-boundary
 regex-syntax v0.8.12|default,std,unicode,unicode-age,unicode-bool,unicode-case,unicode-gencat,unicode-perl,unicode-script,unicode-segment
 ring v0.17.14|alloc,default,dev_urandom_fallback
-rustix v1.1.5|alloc,default,net,std
+rustix v1.1.5|alloc,default,net,process,std
 serde v1.0.230|alloc,default,derive,serde_derive,std
 serde_core v1.0.230|alloc,result,std
 serde_derive v1.0.230 (proc-macro)|default

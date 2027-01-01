@@ -180,3 +180,32 @@ fn registration_requires_the_configured_owner() {
         }
     }
 }
+
+#[test]
+fn scoped_cancel_checks_tenant_before_issuing_token() {
+    let (_root, mut db, _) = setup();
+    for tenant in ["tenant-2", "tenant-1", "tenant-1"] {
+        let (peer, mut client) = Peer::fixture(Role::Owner);
+        client.write_all(&[7, 2, 8]).unwrap();
+        client.write_all(tenant.as_bytes()).unwrap();
+        client.write_all(b"\x0boperation-1").unwrap();
+        client.write_all(&0u64.to_le_bytes()).unwrap();
+        std::thread::scope(|s| {
+            let task = s.spawn(|| serve_local(&mut db, peer, "tenant-1", "owner-1"));
+            let mut token = [0; 32];
+            if tenant == "tenant-2" {
+                assert!(client.read_exact(&mut token).is_err());
+                assert!(task.join().unwrap().is_err());
+            } else {
+                client.read_exact(&mut token).unwrap();
+                client.write_all(&[2]).unwrap();
+                client.write_all(&token).unwrap();
+                client.shutdown(Shutdown::Write).unwrap();
+                let value: Value = serde_json::from_reader(client).unwrap();
+                assert_eq!(value["fence"], "1");
+                assert_eq!(value["outcome"], "CANCELLED");
+                task.join().unwrap().unwrap();
+            }
+        });
+    }
+}
