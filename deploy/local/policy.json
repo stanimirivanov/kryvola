@@ -1,0 +1,10 @@
+{
+  "profile": "local-development",
+  "assurance": "CONFIDENTIALITY_ONLY",
+  "workload": "FHE-Q1",
+  "production": false,
+  "distribution": false,
+  "worker_unit": "kryvola-worker@.service",
+  "worker_target": "x86_64-unknown-linux-gnu",
+  "worker_static": true
+}
