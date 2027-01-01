@@ -205,3 +205,6 @@ fn corrupted_owner_signature_or_expiry_during_signing_rolls_back() {
 
 #[path = "read.rs"]
 mod read;
+
+#[path = "recovery.rs"]
+mod recovery;
