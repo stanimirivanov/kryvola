@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'crates/**'
+      - 'tests/m15_cases.json'
       - 'rust-toolchain.toml'
       - 'spec/generated/**'
       - 'spec/bindings/**'
@@ -19,6 +20,7 @@ on:
     branches: [main]
     paths:
       - 'crates/**'
+      - 'tests/m15_cases.json'
       - 'rust-toolchain.toml'
       - 'spec/generated/**'
       - 'spec/bindings/**'
@@ -98,6 +100,13 @@ jobs:
         run: |
           unlink /run/kryvola-ipc/qualify
           timeout 1100 cargo test --locked --profile owner -p kryvola-owner --test worker -- --ignored --nocapture
+      - name: Qualify wakeup and dispatch recovery in transient user services
+        run: |
+          sudo loginctl enable-linger "$(id -un)"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          timeout 30 bash -c 'until systemctl --user show-environment >/dev/null; do sleep 1; done'
+          timeout 600 cargo test --locked -p xtask --test recovery_start -- --include-ignored --nocapture
       - name: Record installed run time
         if: always() && env.PROBE_START != ''
         run: echo "run_seconds=$(( $(date +%s) - PROBE_START ))" >> "$GITHUB_STEP_SUMMARY"
