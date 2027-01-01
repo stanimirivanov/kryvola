@@ -16,3 +16,9 @@ mod grants;
     expect(dead_code, reason = "internal until daemon dispatch")
 )]
 mod pending;
+
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "internal until daemon dispatch")
+)]
+mod supervisor;
