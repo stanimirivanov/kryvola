@@ -10,6 +10,7 @@ publish = false
 workspace = true
 
 [dependencies]
+ring = "=0.17.14"
 base64 = "=0.22.1"
 kryvola-plan = { path = "../plan" }
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
@@ -20,5 +21,4 @@ rustix = { version = "=1.1.5", features = ["net","process","fs"] }
 
 [dev-dependencies]
 kryvola-oracle = { path = "../oracle" }
-ring = "=0.17.14"
 tempfile = "=3.27.0"

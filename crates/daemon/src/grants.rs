@@ -12,6 +12,8 @@ use std::{
     time::Duration,
 };
 
+#[path = "exchange.rs"]
+mod exchange;
 #[path = "receipt.rs"]
 pub(crate) mod receipt;
 
@@ -169,6 +171,7 @@ impl<'a> Execution<'a> {
             execution: self,
             expires,
             file,
+            raw,
             id,
         })
     }
@@ -265,6 +268,7 @@ pub(crate) struct Input<'a> {
     execution: &'a Execution<'a>,
     expires: u64,
     file: Verified,
+    raw: Vec<u8>,
     id: String,
 }
 impl Input<'_> {

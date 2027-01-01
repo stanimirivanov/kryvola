@@ -253,3 +253,6 @@ fn exercise(challenge: bool) {
 
 #[path = "selection.rs"]
 mod selection;
+
+#[path = "exchange.rs"]
+mod exchange;
