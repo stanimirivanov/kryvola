@@ -1,6 +1,7 @@
 //! Inspect production edges per package, without unifying workspace test features.
 mod contracts;
 mod foundation;
+mod package;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -96,13 +97,19 @@ fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = if args == ["roles"] {
         roles().map_err(std::io::Error::other)
+    } else if let [action, root, value] = args.as_slice() {
+        match action.as_str() {
+            "package" => package::build(root.as_ref(), value),
+            "verify-installed" => package::verify(root.as_ref(), value),
+            _ => Err(std::io::Error::other("unknown command")),
+        }
     } else if args == ["foundation"] {
         foundation::verify()
     } else if args == ["contracts"] || args == ["contracts", "--write"] {
         contracts::contracts(args.len() == 2)
     } else {
         Err(std::io::Error::other(
-            "usage: xtask roles | foundation | contracts [--write]",
+            "usage: xtask roles | foundation | contracts [--write] | package DEST DAEMON_UID | verify-installed ROOT SHA256",
         ))
     };
     match result {
