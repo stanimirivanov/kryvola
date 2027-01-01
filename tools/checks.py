@@ -178,6 +178,9 @@ def select(paths):
         if path.startswith("crates/daemon/"):
             jobs.update(DEPENDENTS["fabric"])
             continue
+        if path.startswith("crates/sdk/"):
+            jobs.update(CORE)
+            continue
         if path.startswith("crates/owner/"):
             jobs.update({*DEPENDENTS["engines"], *DEPENDENTS["fabric"]})
             continue

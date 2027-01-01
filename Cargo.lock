@@ -1093,6 +1093,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kryvola-sdk"
+version = "0.1.0"
+
+[[package]]
 name = "kryvola-worker"
 version = "0.1.0"
 dependencies = [

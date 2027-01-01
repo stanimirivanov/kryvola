@@ -65,6 +65,7 @@ fn invoke(operation: &str, input: &[&[u8]]) -> Result<Zeroizing<Vec<u8>>> {
     command.args(["--codec", operation]);
     let limit = match operation {
         "init" | "backup" | "restore" => codec::MAX_ENVELOPE,
+        "encrypt" => codec::MAX_EXPORT,
         "check" => 0,
         "open-result" => 2,
         _ => return Err(()),
