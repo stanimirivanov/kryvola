@@ -112,4 +112,4 @@ impl Principal<'_> {
 
 #[cfg(test)]
 #[path = "../tests/admission/mod.rs"]
-mod tests;
+pub(crate) mod tests;
