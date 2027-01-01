@@ -41,6 +41,22 @@ fn isolated_service() {
         std::env::var("RUNNER_ENVIRONMENT").as_deref(),
         Ok("github-hosted")
     );
+    // The worker checks that these socket families are unavailable before
+    // greeting the listener. Establish host support without sending traffic.
+    for family in [
+        rustix::net::AddressFamily::INET,
+        rustix::net::AddressFamily::INET6,
+    ] {
+        drop(rustix::net::socket(family, rustix::net::SocketType::STREAM, None).unwrap());
+    }
+    let candidate = std::path::PathBuf::from(std::env::var_os("PROBE_ROOT").unwrap());
+    for name in ["daemon.uid", "worker"] {
+        assert!(
+            fs::read(candidate.join("worker").join(name)).unwrap()
+                == fs::read(std::path::Path::new("/var/lib/kryvola-workers/image").join(name))
+                    .unwrap()
+        );
+    }
     let socket = "/run/kryvola-ipc/qualify";
     let listener = UnixListener::bind(socket).unwrap();
     // Host socket lives inside the private 0700 coordinator directory.
@@ -76,6 +92,9 @@ fn isolated_service() {
         let mut message = [0; 16];
         peer.read_exact(&mut message).unwrap();
         assert_eq!(&message, b"WORKER_ISOLATED\n");
+        let membership =
+            fs::read_to_string(format!("/proc/{}/cgroup", credentials.pid.as_raw_pid())).unwrap();
+        assert!(matches_unit(&membership, unit));
         let status =
             fs::read_to_string(format!("/proc/{}/status", credentials.pid.as_raw_pid())).unwrap();
         let peak = status
@@ -96,4 +115,28 @@ fn isolated_service() {
             start.elapsed().as_millis()
         );
     }
+}
+
+#[test]
+fn peer_must_belong_to_the_expected_service() {
+    let unit = "kryvola-worker@qualify.service";
+    assert!(matches_unit(
+        "0::/system.slice/kryvola-worker@qualify.service\n",
+        unit
+    ));
+    for path in [
+        "0::/",
+        "0::/other.service",
+        "0::/kryvola-worker@qualify.service.extra",
+        "1::/kryvola-worker@qualify.service",
+    ] {
+        assert!(!matches_unit(path, unit));
+    }
+}
+
+fn matches_unit(cgroup: &str, unit: &str) -> bool {
+    cgroup
+        .trim_end()
+        .strip_prefix("0::/")
+        .is_some_and(|path| path.rsplit('/').next() == Some(unit))
 }
