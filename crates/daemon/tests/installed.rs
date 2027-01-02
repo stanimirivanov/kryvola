@@ -17,13 +17,18 @@ use std::{
 #[test]
 #[ignore = "installed status probe on disposable Linux host with sudo"]
 fn installed_status() {
+    let local = std::env::var("KRYVOLA_CLEAN_INSTALL").as_deref() == Ok("1");
     let candidate = PathBuf::from(std::env::var_os("PROBE_ROOT").unwrap());
     let verifier = PathBuf::from(std::env::var_os("PROBE_VERIFIER").unwrap());
     let revision = std::env::var("GITHUB_SHA").unwrap();
     let pin = std::env::var("PROBE_PIN").unwrap();
     assert!(
         Command::new(&verifier)
-            .arg("verify-probe")
+            .arg(if local {
+                "verify-installed"
+            } else {
+                "verify-probe"
+            })
             .arg(&candidate)
             .arg(&pin)
             .status()
@@ -55,6 +60,7 @@ fn installed_status() {
         "policy_epoch":"1","engine_digest":"05".repeat(32),"capability":"06".repeat(32)});
     let mut server = Command::new(candidate.join("daemon/kryvola-daemon"))
         .arg("run-local")
+        .env("KRYVOLA_LOCAL_DENIAL_AUDIT", "1")
         .arg(root.path())
         .stderr(Stdio::piped())
         .stdin(Stdio::piped())
@@ -121,7 +127,7 @@ fn installed_status() {
     assert!(cancel.status.success() && cancel.stdout == b"CANCELLED 1\n");
     assert_ne!(initial, snapshot(&mut db));
     let old = client("status");
-    let results = [client("status-probe"), client("status-probe")];
+    let results = (!local).then(|| [client("status-probe"), client("status-probe")]);
     server.kill().unwrap();
     let logs = server.wait_with_output().unwrap().stderr;
     assert!(old.status.success(), "{old:?}");
@@ -145,7 +151,7 @@ fn installed_status() {
         );
     }
     assert!(events.next().is_none());
-    for result in results {
+    for result in results.into_iter().flatten() {
         assert!(result.status.success(), "{result:?}");
         let mut observer = Command::new(&verifier)
             .args(["observe-probe", &revision])

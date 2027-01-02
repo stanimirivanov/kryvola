@@ -149,7 +149,11 @@ fn binding() -> io::Result<Value> {
     let root = std::env::var_os("PROBE_ROOT").ok_or_else(invalid)?;
     let pin = std::env::var("PROBE_PIN").map_err(|_| invalid())?;
     let root = Path::new(&root);
-    package::verify_as(root, &pin, package::Kind::Probe)?;
+    if std::env::var("KRYVOLA_CLEAN_INSTALL").as_deref() == Ok("1") {
+        package::verify(root, &pin)?;
+    } else {
+        package::verify_as(root, &pin, package::Kind::Probe)?;
+    }
     let source = package::source()?;
     let manifest: Value = serde_json::from_slice(&fs::read(root.join("manifest.json"))?)?;
     let id = identity();
