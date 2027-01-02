@@ -84,3 +84,54 @@ disclosure state. Keep the affected queue idle if those checks fail.
 The accepted scope remains asynchronous local development with owner custody
 and confidentiality-only CPU TFHE. Production and every unqualified profile
 remain disabled. The coordinated workflow has read-only repository permissions.
+
+## Disposable offline transition rehearsal
+
+This is a historical replay of one disposable deployment. It never switches
+the default, enables production or authorizes distribution. Treat missing
+evidence and unknown environments as blocked. If existing data needs live
+continuity, stop and plan an offline importer for all rows, signed decisions,
+pins, tombstones and verified bytes. Preserve the authoritative old environment
+and its proofs. Never use a real volume for this exercise.
+
+Run from the root on a supported local filesystem.
+
+```sh
+cargo run --locked -p xtask -- drain crates/xtask/tests/fixtures/disposable-drain.json 81c505ae3894b00499d20444687ff57de91fe9dad4cab0827675d618ec9e2470
+```
+
+The command checks the exact [inventory](../../crates/xtask/tests/fixtures/disposable-drain.json) against the
+external pin and requires two equal snapshots. It creates an empty private
+SQLite root and tests the old operation and epoch against local control
+with a new tenant and principal, then with the old tenant label. Neither
+status nor cancellation may issue a grant. Reopen and verify the tables
+are still empty. The control test uses a fixture peer. The installed UID
+and systemd checks run separately. No live cutover follows from a pass.
+
+### How the historical evidence was obtained
+
+1. Use the legacy Platform Stack lifecycle on a fresh generated project with
+   a verified development candidate. This run used source
+   `7e079bf969211a113fa4d8546b88a0bfd8b4075f`. Its candidate hash is in
+   the inventory. It was ineligible for admission.
+2. Run the existing owner-to-owner qualification once with a fresh request
+   ID. Wait for the Temporal result RELEASED, signed disclosure, broker
+   convergence and owner reference match. Stop the owner and runtime
+   services in that disposable project and verify both have stopped.
+3. Require an empty running-workflow list in the default Temporal namespace.
+   Collect [the read-only inventory](../../crates/xtask/src/drain.sql)
+   with Stack.sql. Stop the remaining workflow, messaging, engine and Ray
+   writers, verify their absence and repeat both reads. Check the two
+   pinned inputs and the selected output against finalized uploads. Retain
+   the key context commitment only. No owner key material leaves custody.
+4. Save the two observations as compact, sorted JSON with the project ID,
+   fresh namespace, candidate pin, continuity declaration and measured
+   outcomes. Keep its digest independently. Clean up only the test-owned
+   fixture via Stack.close after the ownership check. The checked-in
+   capture allows offline validation after the legacy stack is retired.
+
+The legacy fixture drained to completion before admission closed. No
+unfinished history was transferred. Other inventory shapes require separate
+review. After the first new write, stop admission and recover forward on the
+same ledger using [offline recovery](offline-recovery.md). A binary rollback
+requires compatible schema and authority. Never resume from a stale copy.

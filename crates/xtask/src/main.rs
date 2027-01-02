@@ -1,5 +1,6 @@
 //! Inspect production edges per package, without unifying workspace test features.
 mod contracts;
+mod drain;
 mod envelope;
 mod foundation;
 mod package;
@@ -100,6 +101,7 @@ fn main() -> ExitCode {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
         match action.as_str() {
+            "drain" => drain::rehearse(root.as_ref(), value),
             "envelope" => envelope::run(root.as_ref(), value),
             "check-envelope" => envelope::verify(root.as_ref(), value),
             "package" => package::build(package::Kind::Local, root.as_ref(), value),
