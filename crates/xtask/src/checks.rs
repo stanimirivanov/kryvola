@@ -9,7 +9,7 @@ use std::{
 };
 const CORE: &[&str] = &["entrypoint", "spec", "engines", "fabric", "ml", "platform"];
 const SP1: &[&str] = &["sp1-build", "sp1-measurements", "sp1-qualification"];
-const FULL: &[&str] = &[
+pub(super) const FULL: &[&str] = &[
     "entrypoint",
     "spec-full",
     "spec-canonical",
