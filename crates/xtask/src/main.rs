@@ -5,6 +5,7 @@ mod development;
 mod drain;
 mod envelope;
 mod foundation;
+mod m0;
 mod native;
 mod package;
 mod proof;
@@ -117,10 +118,13 @@ fn main() -> ExitCode {
         && action == "proof"
     {
         proof::run(rest)
+    } else if args == ["m0"] {
+        m0::run(None)
     } else if args == ["roles"] {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
         match action.as_str() {
+            "m0" => m0::run(Some((root.as_ref(), value))),
             "drain" => drain::rehearse(root.as_ref(), value),
             "envelope" => envelope::run(root.as_ref(), value),
             "check-envelope" => envelope::verify(root.as_ref(), value),

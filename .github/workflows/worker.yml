@@ -139,6 +139,8 @@ jobs:
           report=target/m15-envelope.json
           pin=$(target/debug/xtask envelope "$report" 1)
           target/debug/xtask check-envelope "$report" "$pin"
+          target/debug/xtask m0 "$report" "$pin" >target/m15-m0.json
+          cat target/m15-m0.json
           echo "envelope_sha256=$pin" >> "$GITHUB_STEP_SUMMARY"
           # Exercise a dirty SDK with an observable assertion in the installed client.
           sed -i '/fn installed_pair() {/a\    assert!(std::env::var_os("PROBE_ROOT").unwrap().to_string_lossy().ends_with("/development"));' crates/sdk/src/serial.rs

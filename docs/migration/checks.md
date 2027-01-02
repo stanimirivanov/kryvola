@@ -76,3 +76,24 @@ Keep all successor dispositions in the command's report. The original
 cross-language results and fake-only composition are historical evidence.
 Rust contract inventory checks and the independent state oracle cover the
 current checkout. Preserve the reference suites until their planned retirement.
+
+### M0 parity during consolidation
+
+After fetching locked workspace dependencies, run
+`cargo run --locked -p xtask -- m0` from the repository root.
+It checks the ten [M0 dispositions](../../spec/docs/m0-closeout.md),
+maps the 22 frozen checkout gates and rejects an unknown or missing gate.
+The original gate hashes identify the archived run. The current checks
+verify contract copies, package inputs, disabled profile and dependency
+permissions, and run the protocol, independent state and ML reference tests.
+
+The worker job runs `target/debug/xtask m0 "$report" "$pin"` with the
+verified envelope and probe environment before the disposable SDK edit.
+Without those arguments the installed field stays null. Neither form
+authorizes admission. The separate native, SP1, recovery, disclosure and
+isolation jobs still need their own results for the corresponding scopes.
+
+The original network and service outcomes are replayed from the pinned
+archive. Their isolation denials include positive controls. The cluster
+gate is historical under [ADR 0006](../../spec/docs/adr/0006-local-rust.md).
+No current distributed, publisher or production claim follows from replay.

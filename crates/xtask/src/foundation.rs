@@ -116,6 +116,35 @@ fn composition(files: &Records, decision: &Value) -> io::Result<Value> {
             && checks["jobs"]["native"] == "Run pnpm native:check"
             && checks["jobs"]["canonical"] == "Run pnpm check:canonical",
     )?;
+    let fake = read(&entries["live/fake-workflow-report.json"])?;
+    let network = read(&entries["live/network-report.json"])?;
+    let isolation = read(&entries["live/isolation-report.json"])?;
+    require(
+        fake["kind"] == "PUBLIC_FAKE_ENGINE_SELFTEST"
+            && fake["production_ready"] == false
+            && fake["profile_enabled"] == false
+            && fake["driver_commit"] == report["platform_source"]
+            && fake["releases"] == conformance["packages"]
+            && network["kind"] == "PUBLIC_HTTP_FIXTURE_ONLY"
+            && network["production_qualified"] == false
+            && network["source_commit"] == report["platform_source"]
+            && isolation["kind"] == "LOCAL_SYNTHETIC_ISOLATION_ONLY"
+            && isolation["owner_positive_control"] == true
+            && isolation["production_qualified"] == false
+            && isolation["canary_type"] == "SYNTHETIC_NON_KEY"
+            && conformance["negative_controls"]
+                .as_array()
+                .is_some_and(|rows| rows.len() == 10 && rows.iter().all(|r| r["exit_code"] == 1)),
+    )?;
+    for (name, count) in [("ray", 5), ("redpanda", 3), ("temporal", 3)] {
+        let probe = &isolation["probes"][name];
+        require(
+            probe["positive_control"] == true
+                && probe["denials"].as_array().is_some_and(|rows| {
+                    rows.len() == count && rows.iter().all(|r| r["denied"] == true)
+                }),
+        )?;
+    }
     Ok(checks.clone())
 }
 
@@ -207,7 +236,7 @@ fn ratification(files: &Records) -> io::Result<Value> {
     Ok(record)
 }
 
-pub fn verify() -> io::Result<()> {
+pub fn history() -> io::Result<Value> {
     let files = records()?;
     let inventory = read(&files["spec/generated/foundation-inventory.schema.json"])?;
     let props = &inventory["properties"];
@@ -248,16 +277,16 @@ pub fn verify() -> io::Result<()> {
             .keys()
             .all(|gate| successors[gate].is_string()),
     )?;
-    println!(
-        "{}",
-        json!({
-            "status":"CONSISTENT_HISTORICAL_SOLO_RATIFICATION",
-            "spec_checks":checks,"candidate_sha256":decision["candidate_sha256"],
-            "composition_sha256":decision["composition_sha256"],
-            "authenticated":false,"production_ready":false,"distribution":"DENY",
-            "profile_enabled":false,"deployment_authorized":false,
-            "successors":successors
-        })
-    );
+    Ok(json!({
+        "status":"CONSISTENT_HISTORICAL_SOLO_RATIFICATION",
+        "spec_checks":checks,"candidate_sha256":decision["candidate_sha256"],
+        "composition_sha256":decision["composition_sha256"],
+        "authenticated":false,"production_ready":false,"distribution":"DENY",
+        "profile_enabled":false,"deployment_authorized":false,
+        "successors":successors
+    }))
+}
+pub fn verify() -> io::Result<()> {
+    println!("{}", history()?);
     Ok(())
 }
