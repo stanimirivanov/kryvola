@@ -32,7 +32,7 @@ const FILES: [&str; 11] = [
     "Cargo.lock",
 ];
 fn mode(name: &str) -> u32 {
-    if BINARIES.iter().any(|(_, path)| *path == name) {
+    if name == "fixture" || BINARIES.iter().any(|(_, path)| *path == name) {
         0o555
     } else {
         0o444
@@ -84,6 +84,7 @@ fn uid(value: &str) -> io::Result<()> {
 pub(super) enum Kind {
     Local,
     Probe,
+    Development,
 }
 fn manifest(
     kind: Kind,
@@ -94,7 +95,7 @@ fn manifest(
 ) -> io::Result<Vec<u8>> {
     uid(daemon)?;
     require(
-        revision.len() == 40
+        revision.len() == if kind == Kind::Development { 64 } else { 40 }
             && revision.bytes().all(|b| b.is_ascii_hexdigit())
             && compiler.starts_with("rustc 1.98.1"),
     )?;
@@ -120,6 +121,10 @@ fn manifest(
     let schema = match kind {
         Kind::Local => "local-candidate-v1",
         Kind::Probe => "test-only-status-probe-v1",
+        Kind::Development => {
+            hashes.insert("fixture", sha(&read(root, "fixture")?));
+            "working-development-v1"
+        }
     };
     Ok(serde_json::to_vec(
         &json!({"schema":schema,"revision":revision,"compiler":compiler,
@@ -137,13 +142,14 @@ fn seal(
     install(&root.join(MANIFEST), &bytes, 0o444)?;
     Ok(sha(&bytes))
 }
-fn exact(root: &Path, prefix: &str) -> io::Result<()> {
+fn exact(root: &Path, prefix: &str, kind: Kind) -> io::Result<()> {
     real(root)?;
     let meta = root.symlink_metadata()?;
     require(meta.is_dir() && meta.mode() & 0o022 == 0)?;
     let expected = FILES
         .into_iter()
         .chain([MANIFEST])
+        .chain((kind == Kind::Development).then_some("fixture"))
         .filter_map(|name| name.strip_prefix(prefix))
         .map(|name| name.split('/').next().unwrap())
         .collect::<BTreeSet<_>>();
@@ -162,9 +168,9 @@ pub(super) fn verify(root: &Path, pin: &str) -> io::Result<()> {
     verify_as(root, pin, Kind::Local)
 }
 pub(super) fn verify_as(root: &Path, pin: &str, kind: Kind) -> io::Result<()> {
-    exact(root, "")?;
+    exact(root, "", kind)?;
     for dir in ["owner", "daemon", "worker", "units", "contracts"] {
-        exact(&root.join(dir), &format!("{dir}/"))?;
+        exact(&root.join(dir), &format!("{dir}/"), kind)?;
     }
     let bytes = read(root, MANIFEST)?;
     require(sha(&bytes) == pin)?;
@@ -228,7 +234,24 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
     uid(daemon)?;
     real(root)?;
     require(!root.try_exists()?)?;
-    let revision = source()?;
+    let path = std::env::current_dir()?
+        .join("target")
+        .join(format!("package-{}", std::process::id()));
+    real(&path)?;
+    fs::DirBuilder::new().mode(0o700).create(&path)?;
+    let scratch = Scratch(path);
+
+    let dev = kind == Kind::Development;
+    let src = if dev {
+        scratch.0.join("snapshot")
+    } else {
+        std::env::current_dir()?
+    };
+    let revision = if dev {
+        super::development::snapshot(Path::new("."), Some(&src))?
+    } else {
+        source()?
+    };
     let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
     let rustc = Path::new(&sysroot).join("bin/rustc");
     let compiler = output(Command::new(&rustc).arg("-Vv"))?;
@@ -242,6 +265,7 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
     for check in ["roles", "contracts"] {
         require(
             Command::new(&exe)
+                .current_dir(&src)
                 .arg(check)
                 .env("CARGO_NET_OFFLINE", "true")
                 .env("RUSTUP_TOOLCHAIN", "1.98.1")
@@ -253,14 +277,11 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
     }
     // A fresh build directory prevents stale or replaced cache executables
     // from becoming the subject of a new manifest.
-    let path = Path::new("target").join(format!("package-{}", std::process::id()));
-    real(&path)?;
-    fs::DirBuilder::new().mode(0o700).create(&path)?;
-    let scratch = Scratch(path);
     let stage = scratch.0.join("install");
     layout(&stage)?;
     for (name, dest) in BINARIES {
         let mut cargo = pinned_cargo(&rustc);
+        cargo.current_dir(&src);
         cargo
             .args([
                 "build",
@@ -295,7 +316,7 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
             mode(dest),
         )?;
     }
-    for (src, dest) in [
+    for (input, dest) in [
         ("rust-toolchain.toml", "rust-toolchain.toml"),
         ("Cargo.lock", "Cargo.lock"),
         ("deploy/local/policy.json", "policy.json"),
@@ -306,7 +327,8 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
         ("spec/generated/manifest.json", "contracts/generated.json"),
         ("spec/bindings/manifest.json", "contracts/bindings.json"),
     ] {
-        real(Path::new(src))?;
+        let src = src.join(input);
+        real(&src)?;
         install(&stage.join(dest), &fs::read(src)?, mode(dest))?;
     }
     install(
@@ -314,7 +336,13 @@ pub(super) fn build(kind: Kind, root: &Path, daemon: &str) -> io::Result<()> {
         format!("{daemon}\n").as_bytes(),
         0o444,
     )?;
-    require(source()? == revision)?;
+    if dev {
+        let data = super::development::harness(&mut pinned_cargo(&rustc), &src, &scratch.0)?;
+        install(&stage.join("fixture"), &data, mode("fixture"))?;
+        super::development::unchanged(Path::new("."), &revision)?;
+    } else {
+        require(source()? == revision)?;
+    }
     let pin = seal(kind, &stage, &revision, &compiler, daemon)?;
     verify_as(&stage, &pin, kind)?;
     fs::rename(&stage, root)?;
