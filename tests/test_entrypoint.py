@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class EntrypointTests(unittest.TestCase):
-    def invoke(self, *args, fail="", expected=0):
+    def invoke(self, *args, fail="", expected=0, unsupported=False):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
-            for name in ("pnpm", "uv", "uvx"):
+            for name in ("pnpm", "uv", "uvx", "cargo"):
                 script = path / name
                 script.write_text(
                     "#!/bin/sh\n"
@@ -20,6 +20,10 @@ class EntrypointTests(unittest.TestCase):
                     'test "${PWD##*/}" != "$FAIL_COMPONENT"\n'
                 )
                 script.chmod(0o755)
+            if unsupported:
+                host = path / "uname"
+                host.write_text("#!/bin/sh\necho unsupported\n")
+                host.chmod(0o755)
             calls = path / "calls"
             result = subprocess.run(
                 [ROOT / "kryvola", *args],
@@ -36,6 +40,21 @@ class EntrypointTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, expected, result.stderr)
             return calls.read_text().splitlines() if calls.exists() else []
+
+    def test_local_default_never_falls_back(self):
+        for command, args in [
+            (["setup"], "dev setup"),
+            (["contracts"], "contracts --write"),
+            (["candidate", "dst", "1000"], "package dst 1000"),
+            (["dev", "infer", "dst", "pin"], "dev infer dst pin"),
+        ]:
+            for fail in ("", ROOT.name):
+                self.assertEqual(
+                    self.invoke(*command, fail=fail, expected=int(bool(fail))),
+                    [f"{ROOT.name} cargo run --locked -q -p xtask -- {args}"],
+                )
+        self.assertEqual(self.invoke("setup", unsupported=True, expected=1), [])
+        self.assertEqual(self.invoke("dev", "infer", "--warm", expected=2), [])
 
     def test_setup_resolves_workdirs_and_conformance_extras(self):
         self.assertEqual(

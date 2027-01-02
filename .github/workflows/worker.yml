@@ -1,37 +1,7 @@
 name: Worker containment
 
 on:
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'tests/m15_cases.json'
-      - 'rust-toolchain.toml'
-      - 'spec/generated/**'
-      - 'spec/bindings/**'
-      - 'spec/fixtures/**'
-      - 'fabric/crates/owner-agent/**'
-      - 'engines/crates/owner-crypto/**'
-      - 'ml/fixtures/fhe-q1/**'
-      - 'engines/crates/cpu-evaluator/**'
-      - 'deploy/local/**'
-      - '.github/workflows/worker.yml'
-      - 'Cargo.*'
-  push:
-    branches: [main]
-    paths:
-      - 'crates/**'
-      - 'tests/m15_cases.json'
-      - 'rust-toolchain.toml'
-      - 'spec/generated/**'
-      - 'spec/bindings/**'
-      - 'spec/fixtures/**'
-      - 'fabric/crates/owner-agent/**'
-      - 'engines/crates/owner-crypto/**'
-      - 'ml/fixtures/fhe-q1/**'
-      - 'engines/crates/cpu-evaluator/**'
-      - 'deploy/local/**'
-      - '.github/workflows/worker.yml'
-      - 'Cargo.*'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -52,8 +22,8 @@ jobs:
         run: |
           start=$(date +%s)
           for attempt in 1 2 3; do
-            times=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-              --jq '.jobs[] | select(.name=="worker") | [.created_at,.started_at] | @tsv') && test -n "$times" && break
+            times=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name=="worker" or (.name | endswith(" / worker"))) | [.created_at,.started_at] | @tsv') && test -n "$times" && break
             sleep 2
           done
           read -r created started <<< "$times"
@@ -85,7 +55,7 @@ jobs:
       - name: Prepare the ordinary clean installation separately
         run: |
           candidate="$(dirname "$PROBE_ROOT")/candidate"
-          pin=$(target/debug/xtask package "$candidate" "$(id -u)")
+          pin=$(./kryvola candidate "$candidate" "$(id -u)")
           target/debug/xtask verify-installed "$candidate" "$pin"
           echo "PROBE_ROOT=$candidate" >> "$GITHUB_ENV"
           echo "PROBE_PIN=$pin" >> "$GITHUB_ENV"
@@ -142,11 +112,11 @@ jobs:
           # Exercise a dirty SDK with an observable assertion in the installed client.
           sed -i '/fn installed_pair() {/a\    assert!(std::env::var_os("PROBE_ROOT").unwrap().to_string_lossy().ends_with("/development"));' crates/sdk/src/serial.rs
           dev="$(dirname "$PROBE_ROOT")/development"
-          dev_pin=$(target/debug/xtask dev build "$dev" "$(id -u)")
+          dev_pin=$(./kryvola dev build "$dev" "$(id -u)")
           target/debug/xtask dev verify "$dev" "$dev_pin"
           if target/debug/xtask verify-installed "$dev" "$dev_pin"; then exit 1; fi
           sudo install -m 0555 "$dev/worker/worker" /var/lib/kryvola-workers/image/worker
-          target/debug/xtask dev infer "$dev" "$dev_pin"
+          ./kryvola dev infer "$dev" "$dev_pin"
           printf '\n' >> crates/sdk/src/serial.rs
           if target/debug/xtask dev verify "$dev" "$dev_pin"; then exit 1; fi
       - name: Retain the sanitized serial report including failures

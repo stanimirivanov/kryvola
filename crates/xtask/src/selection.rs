@@ -18,7 +18,7 @@ fn origin(run: &Value, id: &Value, source: &str) -> bool {
     run["repository"]["id"] == 1479863941
         && run["head_repository"]["id"] == 1479863941
         && run["repository"]["full_name"] == "stanimirivanov/kryvola"
-        && run["path"] == ".github/workflows/worker.yml"
+        && run["path"] == ".github/workflows/check.yml"
         && run["event"] == "push"
         && run["head_branch"] == "main"
         && run["head_sha"] == source
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn only_successful_worker_push_on_same_main() {
         let run = json!({"repository":{"id":1479863941,"full_name":"stanimirivanov/kryvola"},
-            "head_repository":{"id":1479863941},"path":".github/workflows/worker.yml",
+            "head_repository":{"id":1479863941},"path":".github/workflows/check.yml",
             "event":"push","head_branch":"main","head_sha":"abc","status":"completed",
             "conclusion":"success","id":123,"run_attempt":1});
         let id = json!({"source":"abc","run":"123","attempt":"1"});

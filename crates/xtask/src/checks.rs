@@ -159,11 +159,15 @@ fn select(paths: io::Result<Vec<String>>) -> Vec<&'static str> {
 }
 
 fn plan(base: &str, local: bool, full: bool) -> io::Result<()> {
-    let jobs = if full {
-        FULL.to_vec()
-    } else {
-        select(changes(base, local))
-    };
+    let paths = changes(base, local);
+    let installed = full
+        || !paths.as_ref().is_ok_and(|files| {
+            !files.is_empty()
+                && files.iter().all(|p| {
+                    p == "README.md" || (p.starts_with("docs/migration/") && p.ends_with(".md"))
+                })
+        });
+    let jobs = if full { FULL.to_vec() } else { select(paths) };
     let components: Vec<_> = jobs.iter().filter(|name| !SP1.contains(name)).collect();
     if !local && let Some(path) = env::var_os("GITHUB_OUTPUT").filter(|p| !p.is_empty()) {
         let mut file = fs::OpenOptions::new()
@@ -172,7 +176,7 @@ fn plan(base: &str, local: bool, full: bool) -> io::Result<()> {
             .open(path)?;
         writeln!(
             file,
-            "components={}\nproof={}\nexpected={}",
+            "installed={installed}\ncomponents={}\nproof={}\nexpected={}",
             json!(components),
             components.len() != jobs.len(),
             json!(jobs)
@@ -205,10 +209,16 @@ fn verify(folder: &Path, source: &str, full: bool) -> io::Result<()> {
     }
     let jobs: serde_json::Map<String, Value> =
         serde_json::from_str(&env::var("NEEDS_JSON").map_err(Error::other)?)?;
-    let required = ["plan", "checks", "sp1-build", "sp1-host"];
+    let required = ["plan", "checks", "sp1-build", "sp1-host", "installed"];
     if jobs.len() != required.len()
         || required.iter().any(|name| {
-            let status = if proof || !name.starts_with("sp1-") {
+            let status = if *name == "installed"
+                && !full
+                && expected == ["entrypoint"]
+                && env::var("INSTALL_REQUIRED").as_deref() == Ok("false")
+            {
+                "skipped"
+            } else if proof || !name.starts_with("sp1-") {
                 "success"
             } else {
                 "skipped"

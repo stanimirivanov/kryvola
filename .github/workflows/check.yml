@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      installed: ${{ steps.select.outputs.installed }}
       components: ${{ steps.select.outputs.components }}
       proof: ${{ steps.select.outputs.proof }}
       expected: ${{ steps.select.outputs.expected }}
@@ -160,10 +161,17 @@ jobs:
           path: ${{ runner.temp }}/checks/
           if-no-files-found: error
           retention-days: 7
+  installed:
+    needs: plan
+    if: needs.plan.outputs.installed == 'true'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/worker.yml
   summary:
     name: Required checkout checks
     if: ${{ always() }}
-    needs: [plan, checks, sp1-build, sp1-host]
+    needs: [plan, checks, sp1-build, sp1-host, installed]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -177,5 +185,6 @@ jobs:
           path: ${{ runner.temp }}/checks/
       - run: python3 tools/checks.py verify "$RUNNER_TEMP/checks"
         env:
+          INSTALL_REQUIRED: ${{ needs.plan.outputs.installed }}
           EXPECTED_CHECKS: ${{ needs.plan.outputs.expected }}
           NEEDS_JSON: ${{ toJSON(needs) }}

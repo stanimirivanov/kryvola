@@ -113,25 +113,3 @@ class ProjectionIdentityTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "stale projection"):
             self.stage(False)
-
-
-class FrozenGeneratorTests(unittest.TestCase):
-    def test_contracts_use_only_the_locked_rust_generator(self):
-        import runpy
-        import sys
-        from unittest.mock import patch
-
-        from tools.contracts import ROOT
-
-        with (
-            patch.object(sys, "argv", ["kryvola", "contracts"]),
-            patch("subprocess.run") as run,
-            self.assertRaises(SystemExit) as result,
-        ):
-            runpy.run_path(str(ROOT / "kryvola"), run_name="__main__")
-        self.assertEqual(result.exception.code, 0)
-        run.assert_called_once_with(
-            ["cargo", "run", "--locked", "-p", "xtask", "--", "contracts", "--write"],
-            cwd=ROOT,
-            check=True,
-        )

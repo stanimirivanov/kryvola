@@ -1,3 +1,8 @@
+# Historical M1 package instructions
+
+Use only at revision a86f49f68ec2f60f0a8f61d0eaa72d530ada3024 for replay.
+For current Rust installations see the [root guide](../../README.md).
+
 # Same-checkout local candidate
 
 On the supported Linux x86-64 Docker host, use `./kryvola setup` followed by

@@ -20,8 +20,12 @@ cancelled, missing, and stale results for selected jobs. The SP1 hosts verify
 the guest manifest before running. The check workflow uses read-only repository
 permissions.
 
-Package-first M1 inference still runs through `./kryvola dev infer`. The installed
-candidate campaigns remain separate from the published reference checks.
+The same summary requires the installed worker job for every change except
+a known diff limited to README.md and migration Markdown. Manual runs
+always require it. The reusable job exercises `./kryvola candidate DEST UID`
+and `./kryvola dev infer ROOT PIN` on a disposable Linux host. The
+qualification index belongs to the calling Monorepo checks run.
+Standalone worker runs cannot supply release evidence.
 
 ## Full checkout checks
 

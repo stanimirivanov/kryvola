@@ -1,6 +1,6 @@
 # Select installed roles without publishing
 
-Use the successful Worker containment **push** run for the current canonical
+Use the successful Monorepo checks **push** run for the current canonical
 main commit. Its clean qualification is the preparation step. Read the
 qualification_sha256 from its job summary and review the m15-qualification
 artifact. The qualification index binds the exact manifest, M0, envelope and
