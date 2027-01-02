@@ -209,3 +209,63 @@ fn scoped_cancel_checks_tenant_before_issuing_token() {
         });
     }
 }
+
+#[test]
+fn offline_namespace_refuses_old_operation() {
+    let old = std::env::var("M15_CLOSED_OPERATION")
+        .unwrap_or_else(|_| "m1-inference-0123456789abcdef".into());
+    let namespace =
+        std::env::var("M15_NEW_NAMESPACE").unwrap_or_else(|_| "rust-0123456789ab".into());
+    assert!(
+        namespace.starts_with("rust-")
+            && namespace[5..].len() == 12
+            && namespace[5..].bytes().all(|c| c.is_ascii_hexdigit())
+    );
+    let parent = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+    let root = parent.path().join(namespace);
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&root)
+        .unwrap();
+    let mut db = Database::open(&root).unwrap();
+    db.write(crate::supervisor::initialize).unwrap();
+    let empty = |db: &mut Database| {
+        db.write(|tx| {
+            for table in [
+                "operations",
+                "pending",
+                "contexts",
+                "pins",
+                "attempts",
+                "workflow_claims",
+                "selected",
+                "disclosures",
+                "tombstones",
+                "units",
+            ] {
+                let count: i64 =
+                    tx.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))?;
+                assert_eq!(count, 0);
+            }
+            Ok(())
+        })
+        .unwrap();
+    };
+    empty(&mut db);
+    for (tenant, owner) in [("tenant-new", "owner-new"), ("tenant-fixture", "owner-1")] {
+        for action in [1, 2] {
+            let (peer, mut client) = Peer::fixture(Role::Owner);
+            client.write_all(&[7, action, 14]).unwrap();
+            client.write_all(b"tenant-fixture").unwrap();
+            client.write_all(&[old.len().try_into().unwrap()]).unwrap();
+            client.write_all(old.as_bytes()).unwrap();
+            client.write_all(&1u64.to_le_bytes()).unwrap();
+            client.shutdown(Shutdown::Write).unwrap();
+            let error = serve_local(&mut db, peer, tenant, owner).unwrap_err();
+            assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+        }
+    }
+    empty(&mut Database::open(&root).unwrap());
+    println!("EMPTY_NAMESPACE_OLD_HANDLE_DENIED");
+}
