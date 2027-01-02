@@ -12,6 +12,46 @@ from tools import checks
 
 
 class CheckSelectionTests(unittest.TestCase):
+    def test_rust_selection_matches_reference(self):
+        subprocess.run(["cargo", "build", "--locked", "-p", "xtask"], check=True, cwd=checks.ROOT)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+
+            def git(*args):
+                subprocess.run(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.test", *args],
+                    check=True, cwd=root,
+                )
+
+            def compare(base):
+                for action in ("local", "plan"):
+                    paths = checks.changed_paths(root, base, worktree=action == "local")
+                    output = subprocess.check_output(
+                        [checks.ROOT / "target/debug/xtask", "check", action, "--base", base],
+                        cwd=root,
+                        env={k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")},
+                    )
+                    self.assertEqual(json.loads(output), list(checks.select(paths)), paths)
+
+            git("init", "-q")
+            git("commit", "-qm", "empty", "--allow-empty")
+            compare("HEAD")
+            compare("missing")
+            for name in ("fabric/old.sql", "engines/tools/sp1_test.py", "docs/new path"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                compare("HEAD")
+                git("add", ".")
+                git("commit", "-qm", "add")
+                compare("HEAD^")
+                git("mv", name, "README.md")
+                git("commit", "-qm", "rename")
+                compare("HEAD^")
+                git("rm", "-q", "README.md")
+                git("commit", "-qm", "delete")
+                compare("HEAD^")
+
     def test_dependency_matrix(self):
         cases = {
             "README.md": {"entrypoint"},
