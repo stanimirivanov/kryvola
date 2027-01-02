@@ -205,21 +205,19 @@ class FullGateTests(unittest.TestCase):
             ["check", "inspect", "check:canonical", "native:check"],
         )
         self.assertEqual(
+            [row[-1] for row in calls if row[-2] == "native"],
             [
-                row[row.index("tools/ci.py") + 1 :]
-                for row in calls
-                if "tools/ci.py" in row
+                "foundation",
+                "owner",
+                "tfhe",
+                "fake-evaluator",
+                "cpu-evaluator",
+                "owner-fixture",
+                "native-reproduction",
             ],
-            [
-                ("foundation",),
-                ("owner",),
-                ("tfhe",),
-                ("qualification", "--role", "fake-evaluator"),
-                ("qualification", "--role", "cpu-evaluator"),
-                ("qualification", "--role", "owner-fixture"),
-                ("native-reproduction",),
-                ("sp1-local",),
-            ],
+        )
+        self.assertEqual(
+            [row[-1] for row in calls if "tools/ci.py" in row], ["sp1-local"]
         )
         for component in ("fabric", "ml", "platform"):
             runs = [r for r in calls if r[0] == component and "tools/verify.py" in r]
@@ -229,6 +227,22 @@ class FullGateTests(unittest.TestCase):
             self.assertTrue(
                 any(f"tools/{tool}.py" in r and r[0] == "fabric" for r in calls)
             )
+
+    def test_native_gate_parity(self):
+        baseline = runpy.run_path(str(checks.ROOT / "engines/tools/ci.py"))
+        for stage, rows in baseline["COMMANDS"].items():
+            result = subprocess.check_output(
+                ["cargo", "run", "--quiet", "--locked", "-p", "xtask", "--", "native", "plan", stage],
+                cwd=checks.ROOT,
+            )
+            expected = [
+                ["python" if arg == baseline["PYTHON"] else arg for arg in row]
+                for row in rows
+            ]
+            self.assertEqual(json.loads(result), expected)
+        calls = self.invoke("--gate", "engines-owner-fixture", fail="native")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][-2:], ("native", "owner-fixture"))
 
     def test_gate_is_selectable_and_stops_on_failure(self):
         calls = self.invoke("--gate", "ml-full", fail="tools/verify.py")

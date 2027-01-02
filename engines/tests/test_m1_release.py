@@ -242,7 +242,9 @@ class ProjectionTests(unittest.TestCase):
             for path in (added, index):
                 bindings["sources"]["generated/" + path.name] = m1.sha(path)
             release.write(native, bindings)
-            subprocess.run([sys.executable, tool, "--write", "engines"], check=True, timeout=30)
+            shutil.copytree(generated, engine / "contracts/spec")
+            shutil.copytree(native.parent, engine / "contracts/native")
+            subprocess.run([sys.executable, tool, "engines"], check=True, timeout=30)
             for source in m1.INPUTS.values():
                 target = engine / source
                 target.parent.mkdir(parents=True, exist_ok=True)

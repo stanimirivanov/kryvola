@@ -5,6 +5,7 @@ mod development;
 mod drain;
 mod envelope;
 mod foundation;
+mod native;
 mod package;
 use std::process::{Command, ExitCode};
 
@@ -107,6 +108,10 @@ fn main() -> ExitCode {
         && action == "dev"
     {
         development::run(rest)
+    } else if let [action, rest @ ..] = args.as_slice()
+        && action == "native"
+    {
+        native::run(rest)
     } else if args == ["roles"] {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
