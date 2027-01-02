@@ -47,6 +47,8 @@ pub(super) fn snapshot(root: &Path, dest: Option<&Path>) -> io::Result<String> {
             "ml/src/kryvola_ml/_wire",
             "platform/src/kryvola_platform/_spec",
             ".github/workflows/worker.yml",
+            ".github/workflows/check.yml",
+            "kryvola",
             "tests/m15_cases.json",
         ])
         .output()?;

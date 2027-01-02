@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       worker_run:
-        description: Successful Worker containment push run on current main
+        description: Successful Monorepo checks push run on current main
         type: string
         required: true
       qualification_sha256:
@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   admit:
@@ -56,7 +57,7 @@ jobs:
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKER_RUN" > "$RUNNER_TEMP/run.json"
-          jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/worker.yml" and
+          jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/check.yml" and
             .head_sha == $sha and .head_branch == "main" and .event == "push" and
             .conclusion == "success"' "$RUNNER_TEMP/run.json"
           gh run download "$WORKER_RUN" -n m15-qualification -D "$RUNNER_TEMP/evidence"

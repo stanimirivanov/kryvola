@@ -32,7 +32,7 @@ jobs:
           sudo sysctl -w fs.inotify.max_user_instances=1024
           sudo sysctl -w fs.inotify.max_user_watches=524288
       - name: Build and verify the same-checkout package set
-        run: ./kryvola candidate
+        run: python3 -m tools.checkout candidate
       - name: Clear compilation intermediates after packaging
         run: |
           rm -rf -- engines/target engines/crates/cpu-evaluator/target \

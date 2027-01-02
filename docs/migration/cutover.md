@@ -135,3 +135,45 @@ unfinished history was transferred. Other inventory shapes require separate
 review. After the first new write, stop admission and recover forward on the
 same ledger using [offline recovery](offline-recovery.md). A binary rollback
 requires compatible schema and authority. Never resume from a stale copy.
+
+## Rust default
+
+The operator confirmed for #84 that there are no external Python or remote
+clients, broker subscribers or other consumers and no installation needs
+data continuity. This decision covers this local development cutover only.
+The old Platform inference and isolation fixtures still import ML helpers.
+Platform recovery and inference still call the Fabric notification entry
+point. Those callers and the Fabric broker consumer belong to the historical
+comparison suite. Replay the old commands at
+`a86f49f68ec2f60f0a8f61d0eaa72d530ada3024` on a separate disposable host.
+The [successful main run](https://github.com/stanimirivanov/kryvola/actions/runs/53253405257)
+produced qualification SHA-256
+`ca30f4096e90e5815e2fc7a65ae566704b7cfcd28883e74d699eccc5a4c730ee`.
+It exercises the replacement roles. It grants no publication rights.
+
+Follow the [root instructions](../../README.md) to create a fresh installation.
+The local profile needs none of Temporal, Ray, Redpanda, PostgreSQL, remote
+object storage, SPIFFE or Kubernetes. Unsupported hosts and missing systemd
+or owner facilities must fail. There is no automatic legacy fallback.
+Replace the Python remote client with the Rust SDK and authenticated local
+socket. Keep owner secrets on the owner side. Use the
+[installed pair](../../crates/sdk/src/serial.rs) for a complete example.
+
+1. Encrypt with `Encrypted::encrypt`, prepare the exact operation, obtain
+   owner approval for `approval_request()` and call `authorize`.
+2. Call `client.submit(&submission)`. On a lost response use
+   `client.resume(&submission)` with the same live submission. Preserve the
+   handle for reconnect. Never generate another operation to retry.
+3. Observe with `client.status(&handle)` or bounded `wait`. A timeout leaves
+   the operation live. To request cancellation use `client.cancel(&handle)`
+   and check durable status. Selection alone grants no disclosure.
+4. Use `release` with the exact approval and trusted public key, then
+   `fetch` with the signed packet and verify locally with `open` using the
+   owner executable, custody root and slot.
+
+Before first writes confirm the old writer is stopped and the disposable
+rehearsal above still applies. Never reuse old credentials or volumes.
+If the inventory changes, stop and reconcile before cutover. Before new
+writes revert to the preserved revision after reconciling outstanding effects.
+After writes recover forward on the same ledger following
+[offline recovery](offline-recovery.md). Never start a second writer.

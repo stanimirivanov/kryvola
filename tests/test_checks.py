@@ -193,7 +193,7 @@ class FullGateTests(unittest.TestCase):
             patch("subprocess.run", side_effect=record),
             self.assertRaises(SystemExit) as result,
         ):
-            runpy.run_path(str(root / "kryvola"), run_name="__main__")
+            runpy.run_path(str(root / "tools/checkout.py"), run_name="__main__")
         self.assertEqual(result.exception.code, 17 if fail else 0)
         return calls
 
@@ -313,7 +313,7 @@ class HostedInventoryTests(unittest.TestCase):
         expected = ["entrypoint", *checks.FULL_GATES, *checks.SP1]
         jobs = {
             name: {"result": "success"}
-            for name in ("plan", "checks", "sp1-build", "sp1-host")
+            for name in ("plan", "checks", "sp1-build", "sp1-host", "installed")
         }
         with tempfile.TemporaryDirectory() as folder:
             for name in expected:
@@ -331,6 +331,9 @@ class HostedInventoryTests(unittest.TestCase):
             good = verify()
             self.assertEqual(good.returncode, 0, good.stderr)
             for failure in ("cancelled", "failure", "skipped"):
+                jobs["installed"]["result"] = failure
+                self.assertNotEqual(verify().returncode, 0)
+                jobs["installed"]["result"] = "success"
                 jobs["checks"]["result"] = failure
                 self.assertNotEqual(verify().returncode, 0)
             jobs["checks"]["result"] = "success"
