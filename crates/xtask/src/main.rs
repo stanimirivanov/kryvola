@@ -1,6 +1,7 @@
 //! Inspect production edges per package, without unifying workspace test features.
 mod checks;
 mod contracts;
+mod development;
 mod drain;
 mod envelope;
 mod foundation;
@@ -102,6 +103,10 @@ fn main() -> ExitCode {
         && action == "check"
     {
         checks::run(rest)
+    } else if let [action, rest @ ..] = args.as_slice()
+        && action == "dev"
+    {
+        development::run(rest)
     } else if args == ["roles"] {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {

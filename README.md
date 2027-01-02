@@ -35,3 +35,36 @@ owner selection to the manifest of one installed candidate from `main`.
 
 The existing M1 acceptance covers asynchronous local development.
 Production remains disabled.
+
+### Opt-in Rust development run
+
+On a disposable x86-64 Linux host with the pinned Rust toolchain, run
+these commands from the checkout. Use a new destination on the same
+filesystem under a trusted parent accessible to the fixture owner.
+
+```sh
+cargo run --locked -p xtask -- dev setup
+dest="$(mktemp -d /var/tmp/kryvola.XXXXXXXX)/development"
+chmod 755 "$(dirname "$dest")"
+pin=$(target/debug/xtask dev build "$dest" "$(id -u)")
+target/debug/xtask dev verify "$dest" "$pin"
+```
+
+Setup fetches locked dependencies and checks role boundaries and contract
+projections. Build snapshots current Rust inputs including untracked source,
+compiles into an empty directory and binds the SDK fixture and roles to the
+working digest. Keep the installation immutable. Rebuild after edits.
+
+Inference requires the disposable systemd worker image, unit, IPC directory,
+owner keyring tools and restricted service permissions described in the
+[worker job](.github/workflows/worker.yml). Stage the worker, UID and unit
+from this installation. The command checks those bytes before starting the
+installed fixture with synthetic identities and two encrypted requests.
+
+```sh
+KRYVOLA_DISPOSABLE_PAIR=1 target/debug/xtask dev infer "$dest" "$pin"
+```
+
+The development manifest cannot qualify, even on a clean tree. Use the
+[clean package path](deploy/local/README.md) separately. Production and
+distribution stay disabled.
