@@ -1,3 +1,5 @@
+blake3 v1.8.7|default,std
+constant_time_eq v0.4.2|std
 hex v0.4.3|alloc,default,std
 libc v0.2.192|default,std
 memchr v2.8.4|alloc,std

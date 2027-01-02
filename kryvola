@@ -121,7 +121,10 @@ def check_checkout(jobs):
             run("check", component)
     if set(jobs) & set(checks.SP1):
         subprocess.run(
-            [*uv_command(), "run", "--locked", "python", "tools/ci.py", "sp1-local"],
+            [
+                *uv_command(), "run", "--locked", "cargo", "run", "--locked",
+                "--manifest-path", "../Cargo.toml", "-p", "xtask", "--", "proof", "sp1-local",
+            ],
             cwd=ROOT / "engines",
             check=True,
         )

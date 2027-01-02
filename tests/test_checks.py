@@ -217,7 +217,7 @@ class FullGateTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            [row[-1] for row in calls if "tools/ci.py" in row], ["sp1-local"]
+            [row[-2:] for row in calls if "sp1-local" in row], [("proof", "sp1-local")]
         )
         for component in ("fabric", "ml", "platform"):
             runs = [r for r in calls if r[0] == component and "tools/verify.py" in r]
@@ -227,6 +227,14 @@ class FullGateTests(unittest.TestCase):
             self.assertTrue(
                 any(f"tools/{tool}.py" in r and r[0] == "fabric" for r in calls)
             )
+
+    def test_proof_shards_share_the_pinned_guest(self):
+        workflow = (checks.ROOT / ".github/workflows/check.yml").read_text()
+        self.assertIn("xtask -- proof sp1-guests", workflow)
+        self.assertIn('xtask -- proof "$SP1_STAGE" "$GUEST_MANIFEST_SHA256"', workflow)
+        self.assertIn("stage: [sp1-measurements, sp1-qualification]", workflow)
+        self.assertIn("artifact-ids: ${{ needs.sp1-build.outputs.artifact_id }}", workflow)
+        self.assertIn("GUEST_MANIFEST_SHA256: ${{ needs.sp1-build.outputs.manifest_sha256 }}", workflow)
 
     def test_native_gate_parity(self):
         baseline = runpy.run_path(str(checks.ROOT / "engines/tools/ci.py"))

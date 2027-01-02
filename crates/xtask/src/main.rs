@@ -7,6 +7,7 @@ mod envelope;
 mod foundation;
 mod native;
 mod package;
+mod proof;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -112,6 +113,10 @@ fn main() -> ExitCode {
         && action == "native"
     {
         native::run(rest)
+    } else if let [action, rest @ ..] = args.as_slice()
+        && action == "proof"
+    {
+        proof::run(rest)
     } else if args == ["roles"] {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {

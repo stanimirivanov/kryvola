@@ -104,7 +104,7 @@ jobs:
       - run: rustup toolchain install 1.98.1 --profile minimal --component rustfmt
       - run: ./kryvola setup engines
       - id: guests
-        run: uv run --locked python tools/ci.py sp1-guests
+        run: uv run --locked cargo run --locked --manifest-path ../Cargo.toml -p xtask -- proof sp1-guests
         working-directory: engines
       - id: upload
         uses: actions/upload-artifact@v4
@@ -149,7 +149,7 @@ jobs:
           artifact-ids: ${{ needs.sp1-build.outputs.artifact_id }}
           merge-multiple: true
           path: engines/build/sp1/elf/
-      - run: uv run --locked python tools/ci.py "$SP1_STAGE" --manifest-sha256 "$GUEST_MANIFEST_SHA256"
+      - run: uv run --locked cargo run --locked --manifest-path ../Cargo.toml -p xtask -- proof "$SP1_STAGE" "$GUEST_MANIFEST_SHA256"
         working-directory: engines
         env:
           GUEST_MANIFEST_SHA256: ${{ needs.sp1-build.outputs.manifest_sha256 }}
