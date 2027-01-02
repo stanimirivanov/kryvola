@@ -1,19 +1,16 @@
-name: M1 coordinated release dry run
+name: Installed role release dry run
 
 on:
   workflow_dispatch:
     inputs:
-      operation:
-        description: Prepare a manifest or select its exact digest
-        type: choice
-        options: [prepare, select]
+      worker_run:
+        description: Successful Worker containment push run on current main
+        type: string
         required: true
-      prepare_run:
-        description: Successful prepare run ID for selection
+      qualification_sha256:
+        description: Exact SHA-256 of qualification.json from that run
         type: string
-      manifest_sha256:
-        description: Exact coordinated.json SHA-256 for selection
-        type: string
+        required: true
 
 permissions:
   contents: read
@@ -22,54 +19,28 @@ jobs:
   admit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Require an owner dispatch on canonical main
-        working-directory: platform
-        run: python3 -m tools.m1_release_dry_run admit
+      - name: Require owner selection on canonical main
+        env:
+          WORKER_RUN: ${{ inputs.worker_run }}
+          PIN: ${{ inputs.qualification_sha256 }}
+        run: |
+          test "$GITHUB_REPOSITORY" = stanimirivanov/kryvola
+          test "$GITHUB_REPOSITORY_ID" = 1479863941
+          test "$GITHUB_ACTOR" = stanimirivanov
+          test "$GITHUB_ACTOR_ID" = 9111727
+          test "$GITHUB_TRIGGERING_ACTOR" = stanimirivanov
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$WORKER_RUN" =~ ^[1-9][0-9]{0,19}$ ]]
+          [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
 
   full-checks:
     needs: admit
     uses: ./.github/workflows/check.yml
 
-  prepare:
-    if: inputs.operation == 'prepare'
-    needs: [admit, full-checks]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.12.5"
-      - run: rustup toolchain install 1.98.1 --profile minimal
-      - run: ./kryvola setup engines fabric ml platform
-      - run: ./kryvola candidate
-      - name: Clear compilation intermediates after packaging
-        run: |
-          rm -rf -- engines/target engines/crates/cpu-evaluator/target \
-            platform/build/m1-native-work fabric/target
-          docker builder prune --force
-      - name: Verify the installed stack and prepare a manifest
-        working-directory: platform
-        run: >-
-          uv run --locked --extra conformance python -m tools.m1_release_dry_run
-          prepare "$RUNNER_TEMP/coordinated-release"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: m1-coordinated-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/coordinated-release/coordinated.json
-          if-no-files-found: error
-          retention-days: 30
-
   select:
-    if: inputs.operation == 'select'
     needs: [admit, full-checks]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: read
       contents: read
@@ -77,19 +48,27 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Verify provenance and exact owner selection
-        working-directory: platform
+      - run: cargo build --locked -p xtask
+      - name: Download only the successful main worker metadata
         env:
           GH_TOKEN: ${{ github.token }}
-          PREPARE_RUN: ${{ inputs.prepare_run }}
-          MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+          WORKER_RUN: ${{ inputs.worker_run }}
         run: |
-          python3 -m tools.m1_release_dry_run select -- "$PREPARE_RUN" "$MANIFEST_SHA256" \
-            > "$RUNNER_TEMP/selection.json"
-          cat "$RUNNER_TEMP/selection.json"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$WORKER_RUN" > "$RUNNER_TEMP/run.json"
+          jq -e --arg sha "$GITHUB_SHA" '.path == ".github/workflows/worker.yml" and
+            .head_sha == $sha and .head_branch == "main" and .event == "push" and
+            .conclusion == "success"' "$RUNNER_TEMP/run.json"
+          gh run download "$WORKER_RUN" -n m15-qualification -D "$RUNNER_TEMP/evidence"
+      - name: Check exact installed subjects and record denial
+        env:
+          KRYVOLA_SELECTION_RUN: ${{ runner.temp }}/run.json
+          PIN: ${{ inputs.qualification_sha256 }}
+        run: |
+          target/debug/xtask dry-run "$RUNNER_TEMP/evidence" "$PIN" > "$RUNNER_TEMP/selection.json"
+          jq -e '.selected == true and .production == false and .distribution == false' "$RUNNER_TEMP/selection.json"
       - uses: actions/upload-artifact@v7
         with:
-          name: m1-selection-${{ github.run_id }}-${{ github.run_attempt }}
+          name: m15-selection-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/selection.json
           if-no-files-found: error
-          retention-days: 30

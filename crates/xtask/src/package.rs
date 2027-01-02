@@ -12,13 +12,13 @@ use std::{
 const POLICY: &[u8] = include_bytes!("../../../deploy/local/policy.json");
 const MANIFEST: &str = "manifest.json";
 const TARGET: &str = "x86_64-unknown-linux-gnu";
-const BINARIES: [(&str, &str); 4] = [
+pub(super) const BINARIES: [(&str, &str); 4] = [
     ("kryvola-owner", "owner/kryvola-owner"),
     ("kryvola-sdk", "owner/kryvola-sdk"),
     ("kryvola-daemon", "daemon/kryvola-daemon"),
     ("kryvola-worker", "worker/worker"),
 ];
-const FILES: [&str; 11] = [
+pub(super) const FILES: [&str; 11] = [
     BINARIES[0].1,
     BINARIES[1].1,
     BINARIES[2].1,

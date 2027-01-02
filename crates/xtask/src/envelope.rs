@@ -138,7 +138,7 @@ fn report(raw: &Value) -> Option<Value> {
     )
 }
 
-fn check(v: &Value) -> bool {
+pub(super) fn check(v: &Value) -> bool {
     v["complete"] == true && report(&v["raw"]).as_ref() == Some(v)
 }
 fn invalid() -> io::Error {

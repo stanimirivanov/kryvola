@@ -147,7 +147,7 @@ fn observe(pkg: &str, suite: &str, test: &str, limit: u32) -> io::Result<Value> 
     Ok(json!({"suite":suite,"test":test,"cases":cases,"stdout_sha256":sha(&result.stdout)}))
 }
 
-fn complete(segments: &[Value], identity: &Value) -> io::Result<()> {
+pub(super) fn complete(segments: &[Value], identity: &Value) -> io::Result<()> {
     require(identity["schema"] == "local-candidate-v1" && segments.len() == SUITES.len())?;
     let reference: Value = serde_json::from_str(include_str!("../../../tests/m15_cases.json"))?;
     let mut expected: BTreeSet<_> = reference["cases"]
@@ -220,6 +220,10 @@ pub fn run(dir: &Path) -> io::Result<()> {
             && summary["installed"]["matched"] == 2,
     )?;
     fs::write(dir.join("m15-m0.json"), &m0.stdout)?;
+    fs::copy(
+        Path::new(&variable("PROBE_ROOT")?).join("manifest.json"),
+        dir.join("manifest.json"),
+    )?;
     let bytes = serde_json::to_vec(&json!({"schema":"m15-qualification-v1","binding":identity,
         "segments":segments,"m0_sha256":sha(&m0.stdout),"envelope_sha256":pin,
         "assurance":"CONFIDENTIALITY_ONLY","computation_integrity":"UNPROVEN",
