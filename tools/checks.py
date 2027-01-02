@@ -19,14 +19,12 @@ FULL_GATES = {
     "spec-canonical": (("check:canonical",),),
     "spec-native": (("native:check",),),
     **{
-        f"engines-{stage}": (("tools/ci.py", stage),)
-        for stage in ("foundation", "owner", "tfhe")
+        f"engines-{stage}": (("native", stage),)
+        for stage in (
+            "foundation", "owner", "tfhe", "fake-evaluator", "cpu-evaluator",
+            "owner-fixture", "native-reproduction",
+        )
     },
-    **{
-        f"engines-{role}": (("tools/ci.py", "qualification", "--role", role),)
-        for role in ("fake-evaluator", "cpu-evaluator", "owner-fixture")
-    },
-    "engines-native-reproduction": (("tools/ci.py", "native-reproduction"),),
     "fabric-full": (
         ("tools/install_temporal.py",),
         ("tools/install_release.py",),

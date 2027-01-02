@@ -82,6 +82,11 @@ def run_gate(name, installed):
     env = os.environ.copy()
     if component == "spec":
         prefix = ["pnpm"]
+    elif component == "engines":
+        prefix = [
+            *uv_command(), "run", "--locked", "cargo", "run", "--quiet",
+            "--locked", "--manifest-path", "../Cargo.toml", "-p", "xtask", "--",
+        ]
     else:
         prefix = [*uv_command(), "run", "--locked"]
         if component in {"fabric", "platform"}:
