@@ -1,42 +1,35 @@
-# Select a coordinated M1 candidate
+# Select installed roles without publishing
 
-Run the read-only workflow on canonical `main` as the repository owner.
+Use the successful Worker containment **push** run for the current canonical
+main commit. Its clean qualification is the preparation step. Read the
+qualification_sha256 from its job summary and review the m15-qualification
+artifact. The qualification index binds the exact manifest, M0, envelope and
+case evidence. The manifest includes the owner, SDK, daemon and worker hashes.
+A PR run, dirty development build or status probe cannot supply this evidence.
 
-```sh
-gh workflow run m1-release-dry-run.yml --ref main -f operation=prepare
-```
-
-The prepare job builds the same-checkout Engine, Fabric and ML package set.
-It verifies every subject, the local image's OCI configuration and the source
-tree. The job starts the installed roles and performs two real encrypted owner
-requests on the same services. The manifest binds that evidence to the exact
-source, component subjects, contract inputs, toolchains and CPU TFHE local
-development profile. Every build and cache admission reruns the offline component validators
-against the installed packages. The Engines contract archive, Fabric runtime
-and role wheels, and ML wheel must agree with the same generated and native
-inputs. The Actions artifact contains `coordinated.json` only. It embeds the
-three component manifests, their hashes and the exact subject inventories.
-
-Get the prepare run ID and the manifest SHA-256 printed by that job. Select the
-exact bytes with a separate owner dispatch.
+The repository owner can select those exact bytes with one dispatch.
 
 ```sh
-gh workflow run m1-release-dry-run.yml --ref main -f operation=select \
-  -f prepare_run=RUN_ID -f manifest_sha256=MANIFEST_SHA256
+gh workflow run m1-release-dry-run.yml --ref main \
+  -f worker_run=RUN_ID -f qualification_sha256=INDEX_SHA256
 ```
 
-Selection checks the canonical repository and workflow, main branch, successful
-run, owner identity and run attempt against the GitHub Actions API. It then
-checks the artifact binding, archive digest and supplied manifest digest.
-Selection recomputes the candidate and component manifest hashes, matches each
-subject inventory and checks the common source and projection. Selection has
-no access to the package bytes. Use a fresh prepare run for older dry runs
-which lack the embedded component evidence.
-The resulting `selection.json` records the prepare run and digest selected by
-the owner. Keep its run link alongside the prepare run link and manifest.
+This replaces the previous prepare and select inputs. The workflow retains
+full checks and requires the same clean source, worker workflow, repository,
+run attempt and evidence hashes. If main has moved, use fresh evidence.
+The trusted workflow fetches the run record directly from GitHub with read
+permissions. No package bytes or publication credentials are needed.
+Keep both run links and selection.json. Production and distribution stay
+disabled even on successful selection.
 
-Both jobs keep production disabled and distribution denied. The workflow has
-read-only repository permissions and carries no package bytes between jobs.
-The [full live suite](qualification.md) qualifies recovery, disclosure and
-both isolation fixtures. Historical published packages still use their original
-publisher verification and pins in the [baseline](baseline.md).
+To recheck downloaded metadata in the matching clean checkout, run
+`cargo run --locked -p xtask -- dry-run DIRECTORY INDEX_SHA256`. This checks
+internal consistency and prints selected=false. Local output alone cannot
+authenticate an owner selection. Trust only the canonical workflow artifact.
+
+## Historical replay
+
+The previous image and wheel claims remain tied to the original coordinated
+release under platform/evidence/migration/coordinated-release. Use its recorded
+source and original verification tools for historical replay. See the
+[baseline](baseline.md). Do not use that archive for installed role selection.

@@ -10,6 +10,7 @@ mod native;
 mod package;
 mod proof;
 mod qualify;
+mod selection;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -123,6 +124,10 @@ fn main() -> ExitCode {
         && action == "qualify"
     {
         qualify::run(folder.as_ref())
+    } else if let [action, folder, pin] = args.as_slice()
+        && action == "dry-run"
+    {
+        selection::run(folder.as_ref(), pin)
     } else if args == ["m0"] {
         m0::run(None)
     } else if args == ["roles"] {
