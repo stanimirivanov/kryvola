@@ -63,3 +63,27 @@ File hashes cover exact bytes. Individual case hashes cover the original JSON
 value encoded with Python `json.dumps` using sorted keys, compact separators
 and ASCII escaping, without a trailing newline. Isolation uses the entire
 report hash and failure classes use the corresponding schema hash.
+
+### Single-host Rust qualification
+
+The [worker workflow](../../.github/workflows/worker.yml) builds the
+additive status probe separately. It then installs the ordinary local
+package and calls `target/debug/xtask qualify target/m15-qualified` on
+the disposable host. The original M1 workflow remains available for replay.
+
+This is a fresh run only. The runner checks installed files and staged
+worker inputs before collecting evidence and after each suite. The daemon
+fixture opts into `KRYVOLA_LOCAL_DENIAL_AUDIT=1` for role and error class
+diagnostics on stderr. Ordinary local launches stay quiet. Status, isolation,
+worker execution, owner reconnect and the serial pair use installed roles.
+The 16 recovery and ten disclosure cases are same-source fault fixtures
+using the daemon test binary. They do not inject faults into installed
+production processes.
+
+The index binds the clean source, installation, test inputs, policy,
+workflow run and attempt to each segment and pins the M0 and envelope
+reports. Use the job summary digest to identify the index. The artifact
+contains only public metadata and hashes. An interrupted run requires a
+fresh destination. Neither an archived report nor the development or
+probe manifest can supply missing segments. Production and distribution
+remain disabled.

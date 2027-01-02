@@ -9,6 +9,7 @@ mod m0;
 mod native;
 mod package;
 mod proof;
+mod qualify;
 use std::process::{Command, ExitCode};
 
 fn tree(scope: &[&str]) -> Result<String, &'static str> {
@@ -118,6 +119,10 @@ fn main() -> ExitCode {
         && action == "proof"
     {
         proof::run(rest)
+    } else if let [action, folder] = args.as_slice()
+        && action == "qualify"
+    {
+        qualify::run(folder.as_ref())
     } else if args == ["m0"] {
         m0::run(None)
     } else if args == ["roles"] {

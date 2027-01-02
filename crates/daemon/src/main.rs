@@ -84,6 +84,8 @@ fn run() -> Option<()> {
         admin: uid("admin_uid")?,
     };
     let tenant = text("tenant")?.to_owned();
+    let audit = cfg!(feature = "status-probe")
+        || std::env::var("KRYVOLA_LOCAL_DENIAL_AUDIT").as_deref() == Ok("1");
 
     let root = Path::new(root);
     let store = Store::open(root, 1 << 30).ok()?;
@@ -99,7 +101,6 @@ fn run() -> Option<()> {
                 loop {
                     match listener.accept() {
                         Ok(peer) => {
-                            #[cfg(feature = "status-probe")]
                             let role = peer.role();
                             let _result = authority.serve(
                                 &mut controls,
@@ -108,8 +109,7 @@ fn run() -> Option<()> {
                                 store_ref,
                                 signer.as_ref(),
                             );
-                            #[cfg(feature = "status-probe")]
-                            if let Err(error) = _result {
+                            if audit && let Err(error) = _result {
                                 eprintln!("ISOLATION {role:?} {:?}", error.kind());
                             }
                         }
