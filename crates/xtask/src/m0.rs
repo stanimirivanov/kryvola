@@ -118,7 +118,7 @@ fn current() -> io::Result<Value> {
     for (path, pin) in manifest["files"].as_object().unwrap() {
         pinned(&format!("ml/fixtures/fhe-q1/{path}"), pin.as_str().unwrap())?;
     }
-    let checks = Command::new(std::env::current_exe()?)
+    let checks = Command::new(super::qualify::runner())
         .arg("contracts")
         .output()?;
     require(checks.status.success())?;

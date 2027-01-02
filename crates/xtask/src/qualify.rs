@@ -22,6 +22,11 @@ fn require(ok: bool) -> io::Result<()> {
 fn variable(key: &str) -> io::Result<String> {
     env::var(key).map_err(|_| Error::other(format!("missing {key}")))
 }
+// Nested Cargo tests can replace target/debug/xtask while qualification runs.
+// Linux keeps the original executable available for the runner's lifetime.
+pub(super) fn runner() -> String {
+    format!("/proc/{}/exe", std::process::id())
+}
 fn binding() -> io::Result<Value> {
     let dir = variable("PROBE_ROOT")?;
     let root = Path::new(&dir);
@@ -85,7 +90,7 @@ fn observe(pkg: &str, suite: &str, test: &str, limit: u32) -> io::Result<Value> 
         suite,
     ])
     .env("RUSTUP_TOOLCHAIN", "1.98.1")
-    .env("PROBE_VERIFIER", env::current_exe()?)
+    .env("PROBE_VERIFIER", runner())
     .env(
         "KRYVOLA_OWNER_TEST",
         Path::new(&root).join("owner/kryvola-owner"),
@@ -189,7 +194,7 @@ pub fn run(dir: &Path) -> io::Result<()> {
     }
     complete(&segments, &identity)?;
     let report = dir.join("m15-envelope.json");
-    let exe = env::current_exe()?;
+    let exe = runner();
     let measurement = Command::new(&exe)
         .arg("envelope")
         .arg(&report)
@@ -273,4 +278,36 @@ fn completeness_rejects_missing_duplicate_historical_and_mixed() {
     bad[2]["binding"]["candidate"] = json!("two");
     assert!(complete(&bad, &identity).is_err());
     assert!(complete(&segments, &json!({"schema":"historical-m1"})).is_err());
+}
+
+#[test]
+fn runner_survives_cargo_relink() {
+    const CHILD: &str = "KRYVOLA_RELINK_FIXTURE";
+    let args = ["--exact", "qualify::runner_survives_cargo_relink"];
+    if let Some(path) = env::var_os(CHILD) {
+        // Only the disposable copy created by the parent can take this path.
+        let exe = env::current_exe().unwrap();
+        assert_eq!(exe, Path::new(&path));
+        assert_eq!(exe.file_name().unwrap(), "disposable-xtask");
+        fs::remove_file(exe).unwrap();
+        assert!(
+            Command::new(runner())
+                .arg("--list")
+                .status()
+                .unwrap()
+                .success()
+        );
+        return;
+    }
+    let dir = env::temp_dir().join(format!("relink-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let copy = dir.join("disposable-xtask");
+    fs::copy(env::current_exe().unwrap(), &copy).unwrap();
+    let result = Command::new(&copy)
+        .args(args)
+        .env(CHILD, &copy)
+        .status()
+        .unwrap();
+    fs::remove_dir(dir).unwrap();
+    assert!(result.success());
 }
