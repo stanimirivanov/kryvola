@@ -34,6 +34,7 @@ const FULL: &[&str] = &[
     "sp1-qualification",
 ];
 const PROOF_INPUTS: &[&str] = &[
+    "crates/xtask/src/proof.rs",
     ".github/workflows/check.yml",
     "engines/.github/workflows/",
     "engines/experiments/sp1/",

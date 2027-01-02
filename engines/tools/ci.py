@@ -109,6 +109,11 @@ def main() -> None:
             print(json.dumps(sp1_ci.measurements(digest), sort_keys=True))
             sp1_ci.qualification(digest)
     else:
+        import sp1_ci
+
+        if directory := os.environ.get("KRYVOLA_LOCAL_GUEST_DIR"):
+            sp1_ci.ELF_DIR = Path(directory)
+
         from sp1_ci import build_guests, measurements, qualification
 
         if args.stage == "sp1-guests":

@@ -125,6 +125,7 @@ DEPENDENTS = {
     "platform": {"platform"},
 }
 PROOF_INPUTS = (
+    "crates/xtask/src/proof.rs",
     ".github/workflows/check.yml",
     "engines/.github/workflows/",
     "engines/experiments/sp1/",
