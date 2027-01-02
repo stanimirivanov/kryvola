@@ -2,6 +2,7 @@
 """Run existing Kryvola component tools from any working directory."""
 
 import argparse
+import json
 import os
 import shlex
 import shutil
@@ -161,8 +162,11 @@ def main():
                     run_gate(name, installed)
                 check_checkout(checks.SP1)
                 return 0
-            paths = checks.changed_paths(ROOT, args.base or "origin/main", worktree=True)
-            selected = checks.select(paths)
+            selected = json.loads(
+                subprocess.check_output(
+                    checks.command("local", "--base", args.base or "origin/main"), cwd=ROOT
+                )
+            )
             print("Checks: " + ", ".join(selected), flush=True)
             check_checkout(selected)
             return 0

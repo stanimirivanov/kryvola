@@ -1,4 +1,5 @@
 //! Inspect production edges per package, without unifying workspace test features.
+mod checks;
 mod contracts;
 mod drain;
 mod envelope;
@@ -97,7 +98,11 @@ fn roles() -> Result<(), &'static str> {
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let result = if args == ["roles"] {
+    let result = if let [action, rest @ ..] = args.as_slice()
+        && action == "check"
+    {
+        checks::run(rest)
+    } else if args == ["roles"] {
         roles().map_err(std::io::Error::other)
     } else if let [action, root, value] = args.as_slice() {
         match action.as_str() {
